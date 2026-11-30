@@ -22,7 +22,6 @@
     <div id="app">
 
         <header class="topbar">
-
             <div class="brand">
                 <span class="brand-name">TFM</span>
                 <span class="brand-version">1.0.0</span>
@@ -31,7 +30,6 @@
             <div class="system-status">
                 <span id="system-status">READY</span>
             </div>
-
         </header>
 
         <main class="terminal" id="terminal">
@@ -42,7 +40,6 @@
             >
 
                 <div class="welcome">
-
                     <pre class="logo">
  _____ _____ ____
 |_   _|  ___/ ___|
@@ -58,12 +55,93 @@
                     <p class="muted">
                         Type 'help' to see available commands.
                     </p>
-
                 </div>
 
             </div>
 
         </main>
+
+        <!-- TEXT EDITOR PANEL -->
+
+        <section
+            id="text-editor-panel"
+            class="text-editor-panel"
+            hidden
+            aria-label="Text Editor"
+        >
+
+            <header class="editor-header">
+
+                <div class="editor-file-info">
+                    <span class="editor-title">
+                        TEXT EDITOR
+                    </span>
+
+                    <span
+                        id="editor-file-name"
+                        class="editor-file-name"
+                    >
+                        No file selected
+                    </span>
+                </div>
+
+                <span
+                    id="editor-status"
+                    class="editor-status"
+                >
+                    READY
+                </span>
+
+            </header>
+
+            <div class="editor-content">
+
+                <textarea
+                    id="editor-textarea"
+                    class="editor-textarea"
+                    placeholder="File content..."
+                    spellcheck="false"
+                    autocapitalize="off"
+                    autocomplete="off"
+                    autocorrect="off"
+                    wrap="off"
+                    aria-label="File content"
+                ></textarea>
+
+            </div>
+
+            <footer class="editor-footer">
+
+                <span
+                    id="editor-file-size"
+                    class="editor-file-size"
+                >
+                    0 bytes
+                </span>
+
+                <div class="editor-actions">
+
+                    <button
+                        type="button"
+                        id="editor-close-button"
+                        class="editor-button editor-close-button"
+                    >
+                        CLOSE
+                    </button>
+
+                    <button
+                        type="button"
+                        id="editor-save-button"
+                        class="editor-button editor-save-button"
+                    >
+                        SAVE
+                    </button>
+
+                </div>
+
+            </footer>
+
+        </section>
 
         <footer class="command-area">
 
