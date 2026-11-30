@@ -22,7 +22,9 @@
         history: [],
         historyIndex: -1,
         busy: false,
-        directory: "/storage/emulated/0"
+        directory: "/",
+        storageReady: false,
+        storageWritable: false
     };
 
     function scrollToBottom() {
@@ -49,7 +51,10 @@
             warning: "output-line output-warning"
         };
 
-        return createLine(text, classes[type] || classes.normal);
+        return createLine(
+            text,
+            classes[type] || classes.normal
+        );
     }
 
     function printCommand(command) {
@@ -73,6 +78,44 @@
         scrollToBottom();
     }
 
+    function updateDirectoryDisplay() {
+        currentDirectory.textContent = state.storageReady
+            ? state.directory
+            : "NO STORAGE ACCESS";
+    }
+
+    function parseStorageStatus() {
+        if (
+            !window.AndroidTFM ||
+            typeof window.AndroidTFM.getStorageStatus !== "function"
+        ) {
+            throw new Error("Android bridge tidak tersedia");
+        }
+
+        const raw = window.AndroidTFM.getStorageStatus();
+        return JSON.parse(raw);
+    }
+
+    function refreshStorageStatus() {
+        try {
+            const info = parseStorageStatus();
+
+            state.storageReady = info.hasAccess === true;
+            state.storageWritable = info.canWrite === true;
+
+            updateDirectoryDisplay();
+
+            return info;
+        } catch (error) {
+            state.storageReady = false;
+            state.storageWritable = false;
+
+            updateDirectoryDisplay();
+
+            return null;
+        }
+    }
+
     function showHelp() {
         print("TFM COMMAND REFERENCE", "success");
         print("--------------------------------");
@@ -83,7 +126,12 @@
         print("platform   Show Android platform version");
         print("toast      Show Android notification message");
         print("--------------------------------");
-        print("More commands will be available as modules are implemented.");
+        print("STORAGE COMMANDS", "success");
+        print("askdir     Select storage directory");
+        print("storage    Show storage access status");
+        print("pwd        Show current working directory");
+        print("--------------------------------");
+        print("More commands will be added as modules are implemented.");
     }
 
     function showVersion() {
@@ -132,6 +180,96 @@
         } catch (error) {
             print(`Toast error: ${error.message}`, "error");
         }
+    }
+
+    function requestDirectory() {
+        if (
+            !window.AndroidTFM ||
+            typeof window.AndroidTFM.requestDirectoryAccess !== "function"
+        ) {
+            print("Android storage bridge is unavailable.", "error");
+            return;
+        }
+
+        try {
+            print("Opening Android directory picker...");
+            window.AndroidTFM.requestDirectoryAccess();
+        } catch (error) {
+            print(
+                `Gagal membuka pemilih direktori: ${error.message}`,
+                "error"
+            );
+        }
+    }
+
+    function showStorageStatus() {
+        const info = refreshStorageStatus();
+
+        if (!info) {
+            print("Gagal membaca status penyimpanan.", "error");
+            return;
+        }
+
+        print("STORAGE STATUS", "success");
+        print("--------------------------------");
+
+        if (info.hasAccess) {
+            print("Directory access : GRANTED", "success");
+        } else {
+            print("Directory access : NOT GRANTED", "warning");
+        }
+
+        if (info.canWrite) {
+            print("Write permission : GRANTED", "success");
+        } else {
+            print("Write permission : NOT AVAILABLE", "warning");
+        }
+
+        print(`System status    : ${info.status || "UNKNOWN"}`);
+
+        print("--------------------------------");
+
+        if (!info.hasAccess) {
+            print("Gunakan 'askdir' untuk memilih direktori.");
+        }
+    }
+
+    function showWorkingDirectory() {
+        refreshStorageStatus();
+
+        if (!state.storageReady) {
+            print(
+                "Direktori kerja belum tersedia. Jalankan 'askdir' terlebih dahulu.",
+                "warning"
+            );
+            return;
+        }
+
+        print("/", "success");
+        print("Current location: SAF selected directory");
+    }
+
+    function handleDirectoryResult(event) {
+        const result = event.detail || {};
+
+        if (result.success) {
+            refreshStorageStatus();
+
+            print(
+                result.message || "Direktori berhasil dipilih.",
+                "success"
+            );
+
+            print("Storage access is ready.");
+            print("Gunakan 'storage' untuk melihat status izin.");
+        } else {
+            print(
+                result.message || "Pemilihan direktori gagal.",
+                result.status === "CANCELLED" ? "warning" : "error"
+            );
+        }
+
+        setStatus("IDLE");
     }
 
     function normalizeCommand(raw) {
@@ -196,6 +334,18 @@
                     showToast(command.args);
                     break;
 
+                case "askdir":
+                    requestDirectory();
+                    break;
+
+                case "storage":
+                    showStorageStatus();
+                    break;
+
+                case "pwd":
+                    showWorkingDirectory();
+                    break;
+
                 default:
                     print(
                         `Perintah tidak dikenal: ${command.name}`,
@@ -212,7 +362,10 @@
 
             console.error("TFM command error:", error);
         } finally {
-            setStatus("IDLE");
+            if (command.name !== "askdir") {
+                setStatus("IDLE");
+            }
+
             scrollToBottom();
         }
     }
@@ -279,13 +432,26 @@
         }
     });
 
+    window.addEventListener(
+        "tfm-directory-result",
+        handleDirectoryResult
+    );
+
     window.addEventListener("resize", scrollToBottom);
 
-    currentDirectory.textContent = state.directory;
+    refreshStorageStatus();
+    updateDirectoryDisplay();
 
     print("Terminal initialized.", "success");
     print("System ready.");
     print("Type 'help' to continue.");
+
+    if (state.storageReady) {
+        print("Saved storage access detected.", "success");
+    } else {
+        print("Storage access has not been configured.");
+        print("Use 'askdir' to select a directory.");
+    }
 
     setStatus("IDLE");
 
