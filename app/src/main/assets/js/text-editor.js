@@ -37,7 +37,8 @@
         name: "",
         originalContent: "",
         dirty: false,
-        saving: false
+        saving: false,
+        editable: false
     };
 
     const MAX_FILE_SIZE = 1024 * 1024;
@@ -86,7 +87,7 @@
         return JSON.parse(raw);
     }
 
-    function getStorageStatus() {
+    function checkStorageAccess() {
         const result = parseResult(
             callBridge("getStorageStatus")
         );
@@ -94,12 +95,6 @@
         if (!result.hasAccess) {
             throw new Error(
                 "Akses penyimpanan belum tersedia. Jalankan askdir."
-            );
-        }
-
-        if (!result.canWrite) {
-            throw new Error(
-                "Direktori tidak memiliki izin tulis."
             );
         }
 
@@ -191,23 +186,29 @@
         state.dirty =
             textarea.value !== state.originalContent;
 
-        status.textContent = state.saving
-            ? "SAVING"
-            : state.dirty
-                ? "UNSAVED"
-                : "SAVED";
-
-        status.style.color = state.dirty
-            ? "var(--warning)"
-            : "var(--accent)";
+        if (state.saving) {
+            status.textContent = "SAVING";
+            status.style.color = "var(--accent)";
+        } else if (!state.editable) {
+            status.textContent = "READ ONLY";
+            status.style.color = "var(--muted)";
+        } else if (state.dirty) {
+            status.textContent = "UNSAVED";
+            status.style.color = "var(--warning)";
+        } else {
+            status.textContent = "SAVED";
+            status.style.color = "var(--accent)";
+        }
 
         saveButton.disabled =
-            state.saving || !state.dirty;
+            state.saving ||
+            !state.editable ||
+            !state.dirty;
     }
 
     function openEditor(path) {
         try {
-            getStorageStatus();
+            checkStorageAccess();
 
             const resolvedPath = resolvePath(path);
 
@@ -227,8 +228,10 @@
             state.originalContent = result.content || "";
             state.dirty = false;
             state.saving = false;
+            state.editable = result.editable === true;
 
             textarea.value = state.originalContent;
+            textarea.readOnly = !state.editable;
 
             fileName.textContent = state.name;
             fileSize.textContent = formatSize(result.size || 0);
@@ -242,6 +245,13 @@
                 "success"
             );
 
+            if (!state.editable) {
+                print(
+                    "File hanya dapat dibaca. Izin tulis tidak tersedia.",
+                    "warning"
+                );
+            }
+
             textarea.focus();
 
         } catch (error) {
@@ -250,7 +260,11 @@
     }
 
     function saveEditor() {
-        if (!state.opened || state.saving) {
+        if (
+            !state.opened ||
+            state.saving ||
+            !state.editable
+        ) {
             return;
         }
 
@@ -274,7 +288,7 @@
         updateDirtyState();
 
         try {
-            getStorageStatus();
+            checkStorageAccess();
 
             const result = parseResult(
                 callBridge(
@@ -334,6 +348,7 @@
         panel.hidden = true;
 
         textarea.value = "";
+        textarea.readOnly = false;
 
         state.opened = false;
         state.path = "";
@@ -341,6 +356,7 @@
         state.originalContent = "";
         state.dirty = false;
         state.saving = false;
+        state.editable = false;
 
         fileName.textContent = "No file selected";
         fileSize.textContent = "0 bytes";
@@ -387,17 +403,24 @@
             if (panel.hidden) {
                 const raw = commandInput.value.trim();
 
-                if (!raw.toLowerCase().startsWith("edit")) {
+                if (!raw) {
                     return;
                 }
 
-                const handled = handleEditorCommand(raw);
+                const parts = parseCommand(raw);
 
-                if (handled) {
-                    event.preventDefault();
-                    event.stopImmediatePropagation();
-                    commandInput.value = "";
+                if (
+                    parts.length === 0 ||
+                    parts[0].toLowerCase() !== "edit"
+                ) {
+                    return;
                 }
+
+                event.preventDefault();
+                event.stopImmediatePropagation();
+
+                commandInput.value = "";
+                handleEditorCommand(raw);
 
                 return;
             }
