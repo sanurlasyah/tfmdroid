@@ -10,9 +10,6 @@ class DirectoryManager(
 
     private val directoryStack = mutableListOf<String>()
 
-    /**
-     * Menghasilkan path direktori aktif.
-     */
     fun pwd(): String {
         return if (directoryStack.isEmpty()) {
             "/"
@@ -21,16 +18,10 @@ class DirectoryManager(
         }
     }
 
-    /**
-     * Mengubah path menjadi format relatif terhadap root SAF.
-     */
     private fun relativePath(): String {
         return directoryStack.joinToString("/")
     }
 
-    /**
-     * Memeriksa apakah lokasi merupakan direktori.
-     */
     private fun isDirectory(path: String): Boolean {
         return try {
             fileManager.getInfo(path)
@@ -40,15 +31,51 @@ class DirectoryManager(
         }
     }
 
-    /**
-     * Berpindah direktori.
-     *
-     * Contoh:
-     * cd Documents
-     * cd Documents/Project
-     * cd ..
-     * cd /
-     */
+    private fun resolveCurrentPath(path: String): String {
+        val target = path.trim()
+
+        require(target.isNotEmpty()) {
+            "Path tidak boleh kosong"
+        }
+
+        val segments = if (target.startsWith("/")) {
+            mutableListOf()
+        } else {
+            directoryStack.toMutableList()
+        }
+
+        val incoming = target
+            .replace('\\', '/')
+            .split('/')
+            .filter { it.isNotEmpty() }
+
+        for (segment in incoming) {
+            when (segment) {
+                "." -> Unit
+
+                ".." -> {
+                    require(segments.isNotEmpty()) {
+                        "Tidak dapat keluar dari direktori utama TFM"
+                    }
+
+                    segments.removeAt(segments.lastIndex)
+                }
+
+                else -> {
+                    require(
+                        !segment.contains('\u0000')
+                    ) {
+                        "Path tidak valid"
+                    }
+
+                    segments.add(segment)
+                }
+            }
+        }
+
+        return segments.joinToString("/")
+    }
+
     @Synchronized
     fun changeDirectory(target: String): JSONObject {
         val destination = target.trim()
@@ -96,8 +123,8 @@ class DirectoryManager(
 
                     else -> {
                         if (
-                            segment.contains("\\") ||
-                            segment.contains("\u0000")
+                            segment.contains('\u0000') ||
+                            segment.contains("\\")
                         ) {
                             return result(
                                 false,
@@ -136,9 +163,6 @@ class DirectoryManager(
         }
     }
 
-    /**
-     * Mengambil daftar isi direktori aktif.
-     */
     @Synchronized
     fun listCurrent(): JSONObject {
         return try {
@@ -160,9 +184,74 @@ class DirectoryManager(
         }
     }
 
-    /**
-     * Mengambil informasi direktori aktif.
-     */
+    @Synchronized
+    fun createDirectory(path: String): JSONObject {
+        return try {
+            val target = resolveCurrentPath(path)
+
+            require(target.isNotEmpty()) {
+                "Direktori utama tidak dapat dibuat ulang"
+            }
+
+            val success = fileManager.mkdir(target)
+
+            if (!success) {
+                throw IllegalStateException(
+                    "Penyedia penyimpanan gagal membuat folder"
+                )
+            }
+
+            result(
+                true,
+                "SUCCESS",
+                "Folder berhasil dibuat: ${target.substringAfterLast('/')}"
+            ).apply {
+                put("path", "/$target")
+            }
+
+        } catch (error: Exception) {
+            result(
+                false,
+                "FAILED",
+                error.message ?: "Gagal membuat folder"
+            )
+        }
+    }
+
+    @Synchronized
+    fun createEmptyFile(path: String): JSONObject {
+        return try {
+            val target = resolveCurrentPath(path)
+
+            require(target.isNotEmpty()) {
+                "Nama file tidak boleh kosong"
+            }
+
+            val success = fileManager.createFile(target)
+
+            if (!success) {
+                throw IllegalStateException(
+                    "Penyedia penyimpanan gagal membuat file"
+                )
+            }
+
+            result(
+                true,
+                "SUCCESS",
+                "File berhasil dibuat: ${target.substringAfterLast('/')}"
+            ).apply {
+                put("path", "/$target")
+            }
+
+        } catch (error: Exception) {
+            result(
+                false,
+                "FAILED",
+                error.message ?: "Gagal membuat file"
+            )
+        }
+    }
+
     @Synchronized
     fun getCurrentDirectoryInfo(): JSONObject {
         return try {
@@ -182,9 +271,6 @@ class DirectoryManager(
         }
     }
 
-    /**
-     * Mengembalikan posisi ke direktori utama.
-     */
     @Synchronized
     fun reset(): JSONObject {
         directoryStack.clear()
@@ -198,9 +284,6 @@ class DirectoryManager(
         }
     }
 
-    /**
-     * Membuat format hasil operasi.
-     */
     private fun result(
         success: Boolean,
         status: String,
