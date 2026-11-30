@@ -25,6 +25,7 @@ class MainActivity : ComponentActivity() {
     private var fileOperationsManager: FileOperationsManager? = null
     private var searchManager: SearchManager? = null
     private var fileInspectorManager: FileInspectorManager? = null
+    private var textEditorManager: TextEditorManager? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -89,6 +90,7 @@ class MainActivity : ComponentActivity() {
                 fileOperationsManager = null
                 searchManager = null
                 fileInspectorManager = null
+                textEditorManager = null
                 return
             }
 
@@ -108,13 +110,20 @@ class MainActivity : ComponentActivity() {
 
             searchManager = SearchManager(fileManager)
 
-            fileInspectorManager = FileInspectorManager(fileManager)
+            fileInspectorManager = FileInspectorManager(
+                fileManager
+            )
+
+            textEditorManager = TextEditorManager(
+                fileManager
+            )
 
         } catch (_: Exception) {
             directoryManager = null
             fileOperationsManager = null
             searchManager = null
             fileInspectorManager = null
+            textEditorManager = null
         }
     }
 
@@ -222,6 +231,13 @@ class MainActivity : ComponentActivity() {
             )
     }
 
+    private fun requireTextEditorManager(): TextEditorManager {
+        return textEditorManager
+            ?: throw IllegalStateException(
+                "Akses direktori belum tersedia. Jalankan askdir terlebih dahulu."
+            )
+    }
+
     private fun createErrorResult(error: Exception): String {
         return JSONObject().apply {
             put("success", false)
@@ -277,6 +293,7 @@ class MainActivity : ComponentActivity() {
                     fileOperationsManager = null
                     searchManager = null
                     fileInspectorManager = null
+                    textEditorManager = null
                 }
 
                 success
@@ -297,7 +314,6 @@ class MainActivity : ComponentActivity() {
                     put("status", "SUCCESS")
                     put("path", manager.pwd())
                 }.toString()
-
             } catch (error: Exception) {
                 createErrorResult(error)
             }
@@ -309,7 +325,6 @@ class MainActivity : ComponentActivity() {
                 requireDirectoryManager()
                     .listCurrent()
                     .toString()
-
             } catch (error: Exception) {
                 createErrorResult(error)
             }
@@ -321,7 +336,6 @@ class MainActivity : ComponentActivity() {
                 requireDirectoryManager()
                     .changeDirectory(path)
                     .toString()
-
             } catch (error: Exception) {
                 createErrorResult(error)
             }
@@ -333,7 +347,6 @@ class MainActivity : ComponentActivity() {
                 requireDirectoryManager()
                     .reset()
                     .toString()
-
             } catch (error: Exception) {
                 createErrorResult(error)
             }
@@ -345,7 +358,6 @@ class MainActivity : ComponentActivity() {
                 requireDirectoryManager()
                     .createDirectory(path)
                     .toString()
-
             } catch (error: Exception) {
                 createErrorResult(error)
             }
@@ -357,7 +369,6 @@ class MainActivity : ComponentActivity() {
                 requireDirectoryManager()
                     .createEmptyFile(path)
                     .toString()
-
             } catch (error: Exception) {
                 createErrorResult(error)
             }
@@ -374,7 +385,6 @@ class MainActivity : ComponentActivity() {
                 requireFileOperations()
                     .copy(sourcePath, destinationPath)
                     .toString()
-
             } catch (error: Exception) {
                 createErrorResult(error)
             }
@@ -389,7 +399,6 @@ class MainActivity : ComponentActivity() {
                 requireFileOperations()
                     .move(sourcePath, destinationPath)
                     .toString()
-
             } catch (error: Exception) {
                 createErrorResult(error)
             }
@@ -404,7 +413,6 @@ class MainActivity : ComponentActivity() {
                 requireFileOperations()
                     .rename(path, newName)
                     .toString()
-
             } catch (error: Exception) {
                 createErrorResult(error)
             }
@@ -416,7 +424,6 @@ class MainActivity : ComponentActivity() {
                 requireFileOperations()
                     .deleteToTrash(path)
                     .toString()
-
             } catch (error: Exception) {
                 createErrorResult(error)
             }
@@ -428,7 +435,6 @@ class MainActivity : ComponentActivity() {
                 requireFileOperations()
                     .listTrash()
                     .toString()
-
             } catch (error: Exception) {
                 createErrorResult(error)
             }
@@ -440,7 +446,6 @@ class MainActivity : ComponentActivity() {
                 requireFileOperations()
                     .restore(trashId)
                     .toString()
-
             } catch (error: Exception) {
                 createErrorResult(error)
             }
@@ -452,7 +457,6 @@ class MainActivity : ComponentActivity() {
                 requireFileOperations()
                     .permanentDelete(trashId)
                     .toString()
-
             } catch (error: Exception) {
                 createErrorResult(error)
             }
@@ -469,7 +473,6 @@ class MainActivity : ComponentActivity() {
                 requireSearchManager()
                     .search(query, startPath)
                     .toString()
-
             } catch (error: Exception) {
                 createErrorResult(error)
             }
@@ -483,7 +486,33 @@ class MainActivity : ComponentActivity() {
                 requireFileInspectorManager()
                     .inspect(path)
                     .toString()
+            } catch (error: Exception) {
+                createErrorResult(error)
+            }
+        }
 
+        // TEXT EDITOR
+
+        @JavascriptInterface
+        fun openTextFile(path: String): String {
+            return try {
+                requireTextEditorManager()
+                    .open(path)
+                    .toString()
+            } catch (error: Exception) {
+                createErrorResult(error)
+            }
+        }
+
+        @JavascriptInterface
+        fun saveTextFile(
+            path: String,
+            content: String
+        ): String {
+            return try {
+                requireTextEditorManager()
+                    .save(path, content)
+                    .toString()
             } catch (error: Exception) {
                 createErrorResult(error)
             }
