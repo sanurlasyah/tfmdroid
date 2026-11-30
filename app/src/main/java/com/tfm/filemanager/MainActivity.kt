@@ -21,6 +21,8 @@ class MainActivity : ComponentActivity() {
     private lateinit var storageManager: StorageManager
     private lateinit var directoryPicker: ActivityResultLauncher<Intent>
 
+    private var directoryManager: DirectoryManager? = null
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
@@ -44,12 +46,14 @@ class MainActivity : ComponentActivity() {
                 return@registerForActivityResult
             }
 
-            val flags = data.flags
-
             val success = storageManager.saveDirectoryAccess(
                 uri,
-                flags
+                data.flags
             )
+
+            if (success) {
+                initializeDirectoryManager()
+            }
 
             val response = storageManager.getAccessInfo().apply {
                 put("success", success)
@@ -61,13 +65,32 @@ class MainActivity : ComponentActivity() {
                         "Gagal menyimpan izin akses direktori"
                     }
                 )
+
+                if (success) {
+                    put("currentDirectory", "/")
+                }
             }
 
             sendDirectoryResult(response)
         }
 
+        initializeDirectoryManager()
         setupWebView()
         setupBackButton()
+    }
+
+    private fun initializeDirectoryManager() {
+        directoryManager = try {
+            if (storageManager.hasAccess()) {
+                DirectoryManager(
+                    storageManager.createFileManager()
+                )
+            } else {
+                null
+            }
+        } catch (_: Exception) {
+            null
+        }
     }
 
     private fun setupWebView() {
@@ -108,7 +131,8 @@ class MainActivity : ComponentActivity() {
             object : OnBackPressedCallback(true) {
 
                 override fun handleOnBackPressed() {
-                    if (this@MainActivity::webView.isInitialized &&
+                    if (
+                        this@MainActivity::webView.isInitialized &&
                         webView.canGoBack()
                     ) {
                         webView.goBack()
@@ -118,6 +142,20 @@ class MainActivity : ComponentActivity() {
                 }
             }
         )
+    }
+
+    private fun openDirectoryPicker() {
+        val intent = Intent(
+            Intent.ACTION_OPEN_DOCUMENT_TREE
+        ).apply {
+            addFlags(
+                Intent.FLAG_GRANT_READ_URI_PERMISSION or
+                Intent.FLAG_GRANT_WRITE_URI_PERMISSION or
+                Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION
+            )
+        }
+
+        directoryPicker.launch(intent)
     }
 
     private fun sendDirectoryResult(response: JSONObject) {
@@ -133,18 +171,22 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private fun openDirectoryPicker() {
-        val intent = Intent(
-            Intent.ACTION_OPEN_DOCUMENT_TREE
-        ).apply {
-            addFlags(
-                Intent.FLAG_GRANT_READ_URI_PERMISSION or
-                Intent.FLAG_GRANT_WRITE_URI_PERMISSION or
-                Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION
+    private fun requireDirectoryManager(): DirectoryManager {
+        return directoryManager
+            ?: throw IllegalStateException(
+                "Akses direktori belum tersedia. Jalankan askdir terlebih dahulu."
             )
-        }
+    }
 
-        directoryPicker.launch(intent)
+    private fun createErrorResult(error: Exception): String {
+        return JSONObject().apply {
+            put("success", false)
+            put("status", "FAILED")
+            put(
+                "message",
+                error.message ?: "Operasi direktori gagal"
+            )
+        }.toString()
     }
 
     inner class TFMBridge {
@@ -177,21 +219,70 @@ class MainActivity : ComponentActivity() {
             return try {
                 storageManager.getAccessInfo().toString()
             } catch (error: Exception) {
-                JSONObject().apply {
-                    put("hasAccess", false)
-                    put("canWrite", false)
-                    put("status", "ERROR")
-                    put("message", error.message ?: "Unknown error")
-                }.toString()
+                createErrorResult(error)
             }
         }
 
         @JavascriptInterface
         fun clearStorageAccess(): Boolean {
             return try {
-                storageManager.clearAccess()
+                val success = storageManager.clearAccess()
+
+                if (success) {
+                    directoryManager = null
+                }
+
+                success
             } catch (_: Exception) {
                 false
+            }
+        }
+
+        @JavascriptInterface
+        fun getWorkingDirectory(): String {
+            return try {
+                val manager = requireDirectoryManager()
+
+                JSONObject().apply {
+                    put("success", true)
+                    put("status", "SUCCESS")
+                    put("path", manager.pwd())
+                }.toString()
+            } catch (error: Exception) {
+                createErrorResult(error)
+            }
+        }
+
+        @JavascriptInterface
+        fun listDirectory(): String {
+            return try {
+                requireDirectoryManager()
+                    .listCurrent()
+                    .toString()
+            } catch (error: Exception) {
+                createErrorResult(error)
+            }
+        }
+
+        @JavascriptInterface
+        fun changeDirectory(path: String): String {
+            return try {
+                requireDirectoryManager()
+                    .changeDirectory(path)
+                    .toString()
+            } catch (error: Exception) {
+                createErrorResult(error)
+            }
+        }
+
+        @JavascriptInterface
+        fun resetDirectory(): String {
+            return try {
+                requireDirectoryManager()
+                    .reset()
+                    .toString()
+            } catch (error: Exception) {
+                createErrorResult(error)
             }
         }
     }
