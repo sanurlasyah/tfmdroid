@@ -311,6 +311,28 @@ class MainActivity : ComponentActivity() {
             }
         }
 
+        @JavascriptInterface
+        fun makeDirectory(path: String): String {
+            return try {
+                requireDirectoryManager()
+                    .createDirectory(path)
+                    .toString()
+            } catch (error: Exception) {
+                createErrorResult(error)
+            }
+        }
+
+        @JavascriptInterface
+        fun createEmptyFile(path: String): String {
+            return try {
+                requireDirectoryManager()
+                    .createEmptyFile(path)
+                    .toString()
+            } catch (error: Exception) {
+                createErrorResult(error)
+            }
+        }
+
         // FILE OPERATIONS
 
         @JavascriptInterface
