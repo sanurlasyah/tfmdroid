@@ -26,6 +26,7 @@ class MainActivity : ComponentActivity() {
     private var searchManager: SearchManager? = null
     private var fileInspectorManager: FileInspectorManager? = null
     private var textEditorManager: TextEditorManager? = null
+    private var archiveManager: ArchiveManager? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -91,6 +92,7 @@ class MainActivity : ComponentActivity() {
                 searchManager = null
                 fileInspectorManager = null
                 textEditorManager = null
+                archiveManager = null
                 return
             }
 
@@ -118,12 +120,18 @@ class MainActivity : ComponentActivity() {
                 fileManager
             )
 
+            archiveManager = ArchiveManager(
+                this,
+                rootUri
+            )
+
         } catch (_: Exception) {
             directoryManager = null
             fileOperationsManager = null
             searchManager = null
             fileInspectorManager = null
             textEditorManager = null
+            archiveManager = null
         }
     }
 
@@ -139,6 +147,7 @@ class MainActivity : ComponentActivity() {
 
             allowFileAccessFromFileURLs = false
             allowUniversalAccessFromFileURLs = false
+
             javaScriptCanOpenWindowsAutomatically = false
             setSupportMultipleWindows(false)
         }
@@ -238,6 +247,13 @@ class MainActivity : ComponentActivity() {
             )
     }
 
+    private fun requireArchiveManager(): ArchiveManager {
+        return archiveManager
+            ?: throw IllegalStateException(
+                "Akses direktori belum tersedia. Jalankan askdir terlebih dahulu."
+            )
+    }
+
     private fun createErrorResult(error: Exception): String {
         return JSONObject().apply {
             put("success", false)
@@ -294,6 +310,7 @@ class MainActivity : ComponentActivity() {
                     searchManager = null
                     fileInspectorManager = null
                     textEditorManager = null
+                    archiveManager = null
                 }
 
                 success
@@ -512,6 +529,36 @@ class MainActivity : ComponentActivity() {
             return try {
                 requireTextEditorManager()
                     .save(path, content)
+                    .toString()
+            } catch (error: Exception) {
+                createErrorResult(error)
+            }
+        }
+
+        // ARCHIVE OPERATIONS
+
+        @JavascriptInterface
+        fun createZip(
+            sourcePath: String,
+            archivePath: String
+        ): String {
+            return try {
+                requireArchiveManager()
+                    .createZip(sourcePath, archivePath)
+                    .toString()
+            } catch (error: Exception) {
+                createErrorResult(error)
+            }
+        }
+
+        @JavascriptInterface
+        fun extractZip(
+            archivePath: String,
+            destinationPath: String
+        ): String {
+            return try {
+                requireArchiveManager()
+                    .extractZip(archivePath, destinationPath)
                     .toString()
             } catch (error: Exception) {
                 createErrorResult(error)
