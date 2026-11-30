@@ -3,13 +3,16 @@
 <html lang="id">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport"
-          content="width=device-width, initial-scale=1.0,
-          maximum-scale=1.0, user-scalable=no">
+
+    <meta
+        name="viewport"
+        content="width=device-width, initial-scale=1.0,
+        maximum-scale=1.0, user-scalable=no"
+    >
 
     <meta name="theme-color" content="#101318">
 
-    <title>TFM - Text File Manager</title>
+    <title>TFM - Text-based File Manager</title>
 
     <link rel="stylesheet" href="css/style.css">
 </head>
@@ -19,6 +22,7 @@
     <div id="app">
 
         <header class="topbar">
+
             <div class="brand">
                 <span class="brand-name">TFM</span>
                 <span class="brand-version">1.0.0</span>
@@ -27,13 +31,18 @@
             <div class="system-status">
                 <span id="system-status">READY</span>
             </div>
+
         </header>
 
         <main class="terminal" id="terminal">
 
-            <div class="terminal-output" id="terminal-output">
+            <div
+                class="terminal-output"
+                id="terminal-output"
+            >
 
                 <div class="welcome">
+
                     <pre class="logo">
  _____ _____ ____
 |_   _|  ___/ ___|
@@ -43,8 +52,13 @@
                     </pre>
 
                     <p>TFM - Text-based File Manager</p>
+
                     <p>Android File Management System</p>
-                    <p class="muted">Type 'help' to see available commands.</p>
+
+                    <p class="muted">
+                        Type 'help' to see available commands.
+                    </p>
+
                 </div>
 
             </div>
@@ -55,7 +69,9 @@
 
             <div class="command-line">
 
-                <span class="prompt" id="prompt">TFM $</span>
+                <span class="prompt" id="prompt">
+                    TFM $
+                </span>
 
                 <input
                     type="text"
@@ -65,17 +81,21 @@
                     autocorrect="off"
                     autocapitalize="off"
                     spellcheck="false"
+                    enterkeyhint="send"
                 >
-
-                <button id="execute-button" type="button">
-                    RUN
-                </button>
 
             </div>
 
             <div class="footer-info">
-                <span id="current-directory">/storage/emulated/0</span>
-                <span id="footer-state">IDLE</span>
+
+                <span id="current-directory">
+                    /storage/emulated/0
+                </span>
+
+                <span id="footer-state">
+                    IDLE
+                </span>
+
             </div>
 
         </footer>
