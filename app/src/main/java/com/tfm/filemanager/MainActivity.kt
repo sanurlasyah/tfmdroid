@@ -24,6 +24,7 @@ class MainActivity : ComponentActivity() {
     private var directoryManager: DirectoryManager? = null
     private var fileOperationsManager: FileOperationsManager? = null
     private var searchManager: SearchManager? = null
+    private var fileInspectorManager: FileInspectorManager? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -87,6 +88,7 @@ class MainActivity : ComponentActivity() {
                 directoryManager = null
                 fileOperationsManager = null
                 searchManager = null
+                fileInspectorManager = null
                 return
             }
 
@@ -106,10 +108,13 @@ class MainActivity : ComponentActivity() {
 
             searchManager = SearchManager(fileManager)
 
+            fileInspectorManager = FileInspectorManager(fileManager)
+
         } catch (_: Exception) {
             directoryManager = null
             fileOperationsManager = null
             searchManager = null
+            fileInspectorManager = null
         }
     }
 
@@ -210,6 +215,13 @@ class MainActivity : ComponentActivity() {
             )
     }
 
+    private fun requireFileInspectorManager(): FileInspectorManager {
+        return fileInspectorManager
+            ?: throw IllegalStateException(
+                "Akses direktori belum tersedia. Jalankan askdir terlebih dahulu."
+            )
+    }
+
     private fun createErrorResult(error: Exception): String {
         return JSONObject().apply {
             put("success", false)
@@ -264,6 +276,7 @@ class MainActivity : ComponentActivity() {
                     directoryManager = null
                     fileOperationsManager = null
                     searchManager = null
+                    fileInspectorManager = null
                 }
 
                 success
@@ -455,6 +468,20 @@ class MainActivity : ComponentActivity() {
             return try {
                 requireSearchManager()
                     .search(query, startPath)
+                    .toString()
+
+            } catch (error: Exception) {
+                createErrorResult(error)
+            }
+        }
+
+        // FILE INSPECTOR
+
+        @JavascriptInterface
+        fun inspectFile(path: String): String {
+            return try {
+                requireFileInspectorManager()
+                    .inspect(path)
                     .toString()
 
             } catch (error: Exception) {
