@@ -23,6 +23,7 @@ class MainActivity : ComponentActivity() {
 
     private var directoryManager: DirectoryManager? = null
     private var fileOperationsManager: FileOperationsManager? = null
+    private var searchManager: SearchManager? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -85,6 +86,7 @@ class MainActivity : ComponentActivity() {
             if (!storageManager.hasAccess()) {
                 directoryManager = null
                 fileOperationsManager = null
+                searchManager = null
                 return
             }
 
@@ -102,9 +104,12 @@ class MainActivity : ComponentActivity() {
                 rootUri
             )
 
+            searchManager = SearchManager(fileManager)
+
         } catch (_: Exception) {
             directoryManager = null
             fileOperationsManager = null
+            searchManager = null
         }
     }
 
@@ -120,7 +125,6 @@ class MainActivity : ComponentActivity() {
 
             allowFileAccessFromFileURLs = false
             allowUniversalAccessFromFileURLs = false
-
             javaScriptCanOpenWindowsAutomatically = false
             setSupportMultipleWindows(false)
         }
@@ -144,7 +148,6 @@ class MainActivity : ComponentActivity() {
         onBackPressedDispatcher.addCallback(
             this,
             object : OnBackPressedCallback(true) {
-
                 override fun handleOnBackPressed() {
                     if (
                         this@MainActivity::webView.isInitialized &&
@@ -165,8 +168,8 @@ class MainActivity : ComponentActivity() {
         ).apply {
             addFlags(
                 Intent.FLAG_GRANT_READ_URI_PERMISSION or
-                Intent.FLAG_GRANT_WRITE_URI_PERMISSION or
-                Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION
+                    Intent.FLAG_GRANT_WRITE_URI_PERMISSION or
+                    Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION
             )
         }
 
@@ -179,8 +182,8 @@ class MainActivity : ComponentActivity() {
         webView.post {
             val script =
                 "window.dispatchEvent(new CustomEvent(" +
-                "'tfm-directory-result'," +
-                "{detail:${response}}));"
+                    "'tfm-directory-result'," +
+                    "{detail:${response}}));"
 
             webView.evaluateJavascript(script, null)
         }
@@ -195,6 +198,13 @@ class MainActivity : ComponentActivity() {
 
     private fun requireFileOperations(): FileOperationsManager {
         return fileOperationsManager
+            ?: throw IllegalStateException(
+                "Akses direktori belum tersedia. Jalankan askdir terlebih dahulu."
+            )
+    }
+
+    private fun requireSearchManager(): SearchManager {
+        return searchManager
             ?: throw IllegalStateException(
                 "Akses direktori belum tersedia. Jalankan askdir terlebih dahulu."
             )
@@ -253,6 +263,7 @@ class MainActivity : ComponentActivity() {
                 if (success) {
                     directoryManager = null
                     fileOperationsManager = null
+                    searchManager = null
                 }
 
                 success
@@ -273,6 +284,7 @@ class MainActivity : ComponentActivity() {
                     put("status", "SUCCESS")
                     put("path", manager.pwd())
                 }.toString()
+
             } catch (error: Exception) {
                 createErrorResult(error)
             }
@@ -284,6 +296,7 @@ class MainActivity : ComponentActivity() {
                 requireDirectoryManager()
                     .listCurrent()
                     .toString()
+
             } catch (error: Exception) {
                 createErrorResult(error)
             }
@@ -295,6 +308,7 @@ class MainActivity : ComponentActivity() {
                 requireDirectoryManager()
                     .changeDirectory(path)
                     .toString()
+
             } catch (error: Exception) {
                 createErrorResult(error)
             }
@@ -306,6 +320,7 @@ class MainActivity : ComponentActivity() {
                 requireDirectoryManager()
                     .reset()
                     .toString()
+
             } catch (error: Exception) {
                 createErrorResult(error)
             }
@@ -317,6 +332,7 @@ class MainActivity : ComponentActivity() {
                 requireDirectoryManager()
                     .createDirectory(path)
                     .toString()
+
             } catch (error: Exception) {
                 createErrorResult(error)
             }
@@ -328,6 +344,7 @@ class MainActivity : ComponentActivity() {
                 requireDirectoryManager()
                     .createEmptyFile(path)
                     .toString()
+
             } catch (error: Exception) {
                 createErrorResult(error)
             }
@@ -344,6 +361,7 @@ class MainActivity : ComponentActivity() {
                 requireFileOperations()
                     .copy(sourcePath, destinationPath)
                     .toString()
+
             } catch (error: Exception) {
                 createErrorResult(error)
             }
@@ -358,6 +376,7 @@ class MainActivity : ComponentActivity() {
                 requireFileOperations()
                     .move(sourcePath, destinationPath)
                     .toString()
+
             } catch (error: Exception) {
                 createErrorResult(error)
             }
@@ -372,6 +391,7 @@ class MainActivity : ComponentActivity() {
                 requireFileOperations()
                     .rename(path, newName)
                     .toString()
+
             } catch (error: Exception) {
                 createErrorResult(error)
             }
@@ -383,6 +403,7 @@ class MainActivity : ComponentActivity() {
                 requireFileOperations()
                     .deleteToTrash(path)
                     .toString()
+
             } catch (error: Exception) {
                 createErrorResult(error)
             }
@@ -394,6 +415,7 @@ class MainActivity : ComponentActivity() {
                 requireFileOperations()
                     .listTrash()
                     .toString()
+
             } catch (error: Exception) {
                 createErrorResult(error)
             }
@@ -405,6 +427,7 @@ class MainActivity : ComponentActivity() {
                 requireFileOperations()
                     .restore(trashId)
                     .toString()
+
             } catch (error: Exception) {
                 createErrorResult(error)
             }
@@ -416,6 +439,24 @@ class MainActivity : ComponentActivity() {
                 requireFileOperations()
                     .permanentDelete(trashId)
                     .toString()
+
+            } catch (error: Exception) {
+                createErrorResult(error)
+            }
+        }
+
+        // SEARCH OPERATIONS
+
+        @JavascriptInterface
+        fun searchFiles(
+            query: String,
+            startPath: String
+        ): String {
+            return try {
+                requireSearchManager()
+                    .search(query, startPath)
+                    .toString()
+
             } catch (error: Exception) {
                 createErrorResult(error)
             }
