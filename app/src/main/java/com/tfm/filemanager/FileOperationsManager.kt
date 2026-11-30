@@ -6,10 +6,8 @@ import android.net.Uri
 import androidx.documentfile.provider.DocumentFile
 import org.json.JSONArray
 import org.json.JSONObject
-import java.io.BufferedReader
 import java.io.InputStream
 import java.io.OutputStream
-import java.io.InputStreamReader
 
 class FileOperationsManager(
     private val context: Context,
@@ -25,17 +23,19 @@ class FileOperationsManager(
 
     private val root: DocumentFile
         get() = DocumentFile.fromTreeUri(context, treeUri)
-            ?: throw IllegalStateException("Direktori utama tidak tersedia")
+            ?: throw IllegalStateException(
+                "Direktori utama tidak tersedia"
+            )
 
     private fun parts(path: String): List<String> {
-        val normalized = path.replace('\\', '/')
-        val segments = normalized.split('/').filter { it.isNotEmpty() }
+        val segments = path
+            .replace('\\', '/')
+            .split('/')
+            .filter { it.isNotEmpty() }
 
-        require(segments.none { it == "." || it == ".." }) {
-            "Path tidak valid"
-        }
-
-        require(segments.none { it.contains('\u0000') }) {
+        require(segments.none {
+            it == "." || it == ".." || it.contains('\u0000')
+        }) {
             "Path tidak valid"
         }
 
@@ -55,11 +55,13 @@ class FileOperationsManager(
         return current
     }
 
-    private fun resolveParent(path: String): Pair<DocumentFile, String> {
+    private fun resolveParent(
+        path: String
+    ): Pair<DocumentFile, String> {
         val segments = parts(path)
 
         require(segments.isNotEmpty()) {
-            "Tidak dapat mengubah direktori utama"
+            "Direktori utama tidak dapat diubah"
         }
 
         val name = segments.last()
@@ -84,37 +86,16 @@ class FileOperationsManager(
         }
     }
 
-    private fun isProtected(path: String): Boolean {
+    private fun ensureSafe(path: String) {
         val segments = parts(path)
 
-        if (segments.isEmpty()) return true
-
-        return segments.any {
+        if (segments.any {
             it.equals("Android", ignoreCase = true)
-        }
-    }
-
-    private fun ensureSafe(path: String) {
-        if (isProtected(path)) {
+        }) {
             throw SecurityException(
                 "Perintah tidak tersedia untuk data sistem"
             )
         }
-    }
-
-    private fun createUniqueName(
-        parent: DocumentFile,
-        originalName: String
-    ): String {
-        var candidate = originalName
-        var counter = 1
-
-        while (parent.findFile(candidate) != null) {
-            candidate = "$originalName ($counter)"
-            counter++
-        }
-
-        return candidate
     }
 
     private fun createTrashDirectory(): DocumentFile {
@@ -152,6 +133,24 @@ class FileOperationsManager(
         }
     }
 
+    private fun deleteRecursively(
+        file: DocumentFile
+    ): Boolean {
+        if (file.isDirectory) {
+            for (child in file.listFiles()) {
+                if (!deleteRecursively(child)) {
+                    return false
+                }
+            }
+        }
+
+        return file.delete()
+    }
+
+    /**
+     * Menyalin satu file atau direktori.
+     * Jika gagal, hasil salinan parsial dibersihkan.
+     */
     private fun copyDocument(
         source: DocumentFile,
         destinationParent: DocumentFile,
@@ -175,20 +174,26 @@ class FileOperationsManager(
                 "Gagal membuat folder tujuan"
             )
 
-            for (child in source.listFiles()) {
-                val childName = child.name
-                    ?: throw IllegalStateException(
-                        "Nama item sumber tidak tersedia"
+            try {
+                for (child in source.listFiles()) {
+                    val childName = child.name
+                        ?: throw IllegalStateException(
+                            "Nama item sumber tidak tersedia"
+                        )
+
+                    copyDocument(
+                        child,
+                        destination,
+                        childName
                     )
+                }
 
-                copyDocument(
-                    child,
-                    destination,
-                    childName
-                )
+                return destination
+
+            } catch (error: Exception) {
+                deleteRecursively(destination)
+                throw error
             }
-
-            return destination
         }
 
         require(source.isFile) {
@@ -202,36 +207,39 @@ class FileOperationsManager(
             "Gagal membuat file tujuan"
         )
 
-        val input = resolver.openInputStream(source.uri)
-            ?: throw IllegalStateException(
-                "Gagal membaca file sumber"
-            )
+        try {
+            val input = resolver.openInputStream(source.uri)
+                ?: throw IllegalStateException(
+                    "Gagal membaca file sumber"
+                )
 
-        val output = resolver.openOutputStream(destination.uri, "w")
-            ?: throw IllegalStateException(
+            val output = resolver.openOutputStream(
+                destination.uri,
+                "w"
+            ) ?: throw IllegalStateException(
                 "Gagal menulis file tujuan"
             )
 
-        try {
             copyStream(input, output)
+
+            return destination
+
         } catch (error: Exception) {
             destination.delete()
             throw error
         }
-
-        return destination
     }
 
-    private fun deleteRecursively(file: DocumentFile): Boolean {
-        if (file.isDirectory) {
-            for (child in file.listFiles()) {
-                if (!deleteRecursively(child)) {
-                    return false
-                }
-            }
+    private fun result(
+        success: Boolean,
+        status: String,
+        message: String
+    ): JSONObject {
+        return JSONObject().apply {
+            put("success", success)
+            put("status", status)
+            put("message", message)
         }
-
-        return file.delete()
     }
 
     fun copy(
@@ -254,31 +262,30 @@ class FileOperationsManager(
             }
 
             if (source.isDirectory) {
-                val sourceSegments = parts(sourcePath)
-                val destinationSegments = parts(destinationDirectory)
+                val sourceParts = parts(sourcePath)
+                val destinationParts = parts(destinationDirectory)
 
                 require(
-                    destinationSegments.size <= sourceSegments.size ||
-                    destinationSegments.take(sourceSegments.size) != sourceSegments
+                    destinationParts.size <= sourceParts.size ||
+                    destinationParts.take(sourceParts.size) != sourceParts
                 ) {
                     "Folder tidak dapat disalin ke dalam dirinya sendiri"
                 }
             }
 
             val name = source.name
-                ?: throw IllegalStateException("Nama sumber tidak tersedia")
+                ?: throw IllegalStateException(
+                    "Nama sumber tidak tersedia"
+                )
 
-            val copied = copyDocument(
-                source,
-                destination,
-                name
-            )
+            copyDocument(source, destination, name)
 
             result(
                 true,
                 "SUCCESS",
-                "Berhasil menyalin: ${copied.name}"
+                "Berhasil menyalin: $name"
             )
+
         } catch (error: Exception) {
             result(
                 false,
@@ -308,19 +315,21 @@ class FileOperationsManager(
             }
 
             if (source.isDirectory) {
-                val sourceSegments = parts(sourcePath)
-                val destinationSegments = parts(destinationDirectory)
+                val sourceParts = parts(sourcePath)
+                val destinationParts = parts(destinationDirectory)
 
                 require(
-                    destinationSegments.size <= sourceSegments.size ||
-                    destinationSegments.take(sourceSegments.size) != sourceSegments
+                    destinationParts.size <= sourceParts.size ||
+                    destinationParts.take(sourceParts.size) != sourceParts
                 ) {
                     "Folder tidak dapat dipindahkan ke dalam dirinya sendiri"
                 }
             }
 
             val name = source.name
-                ?: throw IllegalStateException("Nama sumber tidak tersedia")
+                ?: throw IllegalStateException(
+                    "Nama sumber tidak tersedia"
+                )
 
             val copied = copyDocument(
                 source,
@@ -329,11 +338,13 @@ class FileOperationsManager(
             )
 
             if (!deleteRecursively(source)) {
-                deleteRecursively(copied)
-
-                throw IllegalStateException(
-                    "Penyalinan berhasil, tetapi sumber gagal dihapus"
-                )
+                return result(
+                    false,
+                    "PARTIAL",
+                    "Salinan tersedia di tujuan, tetapi sumber gagal dihapus. Periksa kedua lokasi sebelum mencoba lagi."
+                ).apply {
+                    put("destinationName", copied.name ?: name)
+                }
             }
 
             result(
@@ -341,6 +352,7 @@ class FileOperationsManager(
                 "SUCCESS",
                 "Berhasil memindahkan: $name"
             )
+
         } catch (error: Exception) {
             result(
                 false,
@@ -379,6 +391,7 @@ class FileOperationsManager(
                 "SUCCESS",
                 "Berhasil mengganti nama menjadi: $newName"
             )
+
         } catch (error: Exception) {
             result(
                 false,
@@ -389,6 +402,9 @@ class FileOperationsManager(
     }
 
     fun deleteToTrash(path: String): JSONObject {
+        var container: DocumentFile? = null
+        var backupCompleted = false
+
         return try {
             ensureSafe(path)
 
@@ -403,67 +419,78 @@ class FileOperationsManager(
                     "Nama item tidak tersedia"
                 )
 
-            val parent = resolveParent(path).first
+            val parentPath = parts(path)
+                .dropLast(1)
+                .joinToString("/")
+
             val trash = createTrashDirectory()
 
             val id = "item_${System.currentTimeMillis()}"
 
-            val container = trash.createDirectory(id)
+            container = trash.createDirectory(id)
                 ?: throw IllegalStateException(
                     "Gagal membuat wadah sampah"
                 )
 
-            try {
-                val metadata = JSONObject().apply {
-                    put("id", id)
-                    put("originalName", originalName)
-                    put(
-                        "originalParent",
-                        parts(path).dropLast(1).joinToString("/")
-                    )
-                    put("isDirectory", source.isDirectory)
-                    put("deletedAt", System.currentTimeMillis())
-                }
+            val metadata = JSONObject().apply {
+                put("id", id)
+                put("originalName", originalName)
+                put("originalParent", parentPath)
+                put("isDirectory", source.isDirectory)
+                put("deletedAt", System.currentTimeMillis())
+            }
 
-                val metadataFile = container.createFile(
-                    "application/json",
-                    "metadata.json"
-                ) ?: throw IllegalStateException(
-                    "Gagal membuat metadata sampah"
+            val metadataFile = container.createFile(
+                "application/json",
+                "metadata.json"
+            ) ?: throw IllegalStateException(
+                "Gagal membuat metadata sampah"
+            )
+
+            resolver.openOutputStream(
+                metadataFile.uri,
+                "w"
+            )?.use {
+                it.write(
+                    metadata.toString().toByteArray(Charsets.UTF_8)
                 )
+            } ?: throw IllegalStateException(
+                "Gagal menyimpan metadata sampah"
+            )
 
-                resolver.openOutputStream(metadataFile.uri, "w")?.use {
-                    it.write(metadata.toString().toByteArray(Charsets.UTF_8))
-                } ?: throw IllegalStateException(
-                    "Gagal menyimpan metadata sampah"
-                )
+            copyDocument(
+                source,
+                container,
+                originalName
+            )
 
-                copyDocument(
-                    source,
-                    container,
-                    originalName
-                )
+            backupCompleted = true
 
-                if (!deleteRecursively(source)) {
-                    throw IllegalStateException(
-                        "Item berhasil disalin ke sampah, tetapi sumber gagal dihapus"
-                    )
-                }
-
-                result(
-                    true,
-                    "SUCCESS",
-                    "Item dipindahkan ke sampah TFM: $originalName"
+            if (!deleteRecursively(source)) {
+                return result(
+                    false,
+                    "PARTIAL",
+                    "Cadangan tersedia di Trash, tetapi sumber belum berhasil dihapus sepenuhnya."
                 ).apply {
                     put("trashId", id)
                 }
+            }
 
-            } catch (error: Exception) {
-                deleteRecursively(container)
-                throw error
+            result(
+                true,
+                "SUCCESS",
+                "Item dipindahkan ke sampah TFM: $originalName"
+            ).apply {
+                put("trashId", id)
             }
 
         } catch (error: Exception) {
+            if (!backupCompleted) {
+                container?.let {
+                    deleteRecursively(it)
+                }
+            }
+
             result(
                 false,
                 "FAILED",
@@ -475,7 +502,6 @@ class FileOperationsManager(
     fun listTrash(): JSONObject {
         return try {
             val trash = root.findFile(TRASH_DIRECTORY)
-
             val entries = JSONArray()
 
             if (trash != null && trash.isDirectory) {
@@ -490,8 +516,7 @@ class FileOperationsManager(
                         ?.use { it.readText() }
                         ?: continue
 
-                    val metadata = JSONObject(metadataText)
-                    entries.put(metadata)
+                    entries.put(JSONObject(metadataText))
                 }
             }
 
@@ -521,10 +546,11 @@ class FileOperationsManager(
                     "Item sampah tidak ditemukan"
                 )
 
-            val metadataFile = container.findFile("metadata.json")
-                ?: throw IllegalStateException(
-                    "Metadata sampah tidak tersedia"
-                )
+            val metadataFile = container.findFile(
+                "metadata.json"
+            ) ?: throw IllegalStateException(
+                "Metadata sampah tidak tersedia"
+            )
 
             val metadataText = resolver
                 .openInputStream(metadataFile.uri)
@@ -537,7 +563,10 @@ class FileOperationsManager(
             val metadata = JSONObject(metadataText)
 
             val originalName = metadata.getString("originalName")
-            val originalParent = metadata.optString("originalParent", "")
+            val originalParent = metadata.optString(
+                "originalParent",
+                ""
+            )
 
             val destination = resolve(originalParent)
 
@@ -546,7 +575,7 @@ class FileOperationsManager(
             }
 
             require(destination.findFile(originalName) == null) {
-                "Nama asli sudah digunakan. Ganti nama item tujuan terlebih dahulu."
+                "Nama asli sudah digunakan. Ubah nama item tujuan terlebih dahulu."
             }
 
             val payload = container.findFile(originalName)
@@ -561,8 +590,10 @@ class FileOperationsManager(
             )
 
             if (!deleteRecursively(container)) {
-                throw IllegalStateException(
-                    "Item dipulihkan, tetapi salinan sampah gagal dibersihkan"
+                return result(
+                    false,
+                    "PARTIAL",
+                    "File berhasil dipulihkan, tetapi salinan di Trash belum berhasil dibersihkan."
                 )
             }
 
@@ -600,7 +631,7 @@ class FileOperationsManager(
             }
 
             require(deleteRecursively(container)) {
-                "Gagal menghapus item secara permanen"
+                "Penghapusan belum selesai. Periksa kembali isi Trash."
             }
 
             result(
@@ -615,18 +646,6 @@ class FileOperationsManager(
                 "FAILED",
                 error.message ?: "Gagal menghapus permanen"
             )
-        }
-    }
-
-    private fun result(
-        success: Boolean,
-        status: String,
-        message: String
-    ): JSONObject {
-        return JSONObject().apply {
-            put("success", success)
-            put("status", status)
-            put("message", message)
         }
     }
 }
