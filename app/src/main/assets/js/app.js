@@ -121,6 +121,7 @@
             updateDirectoryDisplay();
 
             return info;
+
         } catch (error) {
             state.storageReady = false;
             state.storageWritable = false;
@@ -162,10 +163,12 @@
         print("version               Show application version");
         print("platform              Show Android platform version");
         print("toast <message>       Show Android notification");
+
         print("--------------------------------");
         print("STORAGE COMMANDS", "success");
         print("askdir                Select storage directory");
         print("storage               Show storage access status");
+
         print("--------------------------------");
         print("DIRECTORY COMMANDS", "success");
         print("pwd                   Show current directory");
@@ -174,6 +177,9 @@
         print("cd <path>             Change directory");
         print("cd ..                 Go to parent directory");
         print("cd /                  Go to TFM root directory");
+        print("mkdir <name>          Create a directory");
+        print("touch <name>          Create an empty file");
+
         print("--------------------------------");
         print("FILE OPERATIONS", "success");
         print("copy <source> <dest>  Copy file or folder");
@@ -183,15 +189,19 @@
         print("rename <path> <name>  Rename file or folder");
         print("rm <path>             Move item to TFM Trash");
         print("delete <path>         Alias for rm");
+
         print("--------------------------------");
         print("TRASH COMMANDS", "success");
         print("trash                 List deleted items");
         print("restore <id>          Restore an item");
         print("permanent-delete <id> Permanently delete an item");
         print("y / n                 Confirm or cancel deletion");
+
         print("--------------------------------");
         print("Path dengan spasi harus memakai tanda kutip.");
         print('Contoh: copy "file lama.txt" "Backup"');
+        print('Contoh: mkdir "Folder Baru"');
+        print('Contoh: touch "catatan baru.txt"');
         print("--------------------------------");
     }
 
@@ -205,6 +215,7 @@
         try {
             const version = callBridge("getPlatformVersion");
             print(`Android version: ${version}`, "success");
+
         } catch (error) {
             print(`Platform error: ${error.message}`, "error");
         }
@@ -221,6 +232,7 @@
         try {
             callBridge("showMessage", message);
             print("Message sent to Android.", "success");
+
         } catch (error) {
             print(`Toast error: ${error.message}`, "error");
         }
@@ -230,6 +242,7 @@
         try {
             print("Opening Android directory picker...");
             callBridge("requestDirectoryAccess");
+
         } catch (error) {
             print(
                 `Gagal membuka pemilih direktori: ${error.message}`,
@@ -295,6 +308,7 @@
 
         try {
             print(updateWorkingDirectory(), "success");
+
         } catch (error) {
             print(error.message, "error");
         }
@@ -368,6 +382,7 @@
 
             for (const item of [...directories, ...files]) {
                 const prefix = item.isDirectory ? "[DIR]" : "[FILE]";
+
                 const suffix = item.isDirectory
                     ? ""
                     : `  ${formatSize(item.size)}`;
@@ -469,6 +484,7 @@
         }
 
         const absolute = value.startsWith("/");
+
         const segments = absolute
             ? []
             : state.directory.split("/").filter(Boolean);
@@ -513,6 +529,7 @@
             return parseResult(
                 callBridge(method, ...args)
             );
+
         } catch (error) {
             return {
                 success: false,
@@ -545,6 +562,44 @@
             "error"
         );
     }
+
+    // DIRECTORY CREATION
+
+    function operateMkdir(args) {
+        if (args.length !== 1) {
+            print(
+                'Usage: mkdir "folder-name"',
+                "warning"
+            );
+            return;
+        }
+
+        const result = callFileOperation(
+            "makeDirectory",
+            args[0]
+        );
+
+        showOperationResult(result);
+    }
+
+    function operateTouch(args) {
+        if (args.length !== 1) {
+            print(
+                'Usage: touch "file-name"',
+                "warning"
+            );
+            return;
+        }
+
+        const result = callFileOperation(
+            "createEmptyFile",
+            args[0]
+        );
+
+        showOperationResult(result);
+    }
+
+    // FILE OPERATIONS
 
     function operateCopy(args) {
         if (args.length !== 2) {
@@ -640,7 +695,7 @@
 
             showOperationResult(result);
 
-            if (result?.status === "PARTIAL" && result.trashId) {
+            if (result?.trashId) {
                 print(
                     `Trash ID: ${result.trashId}`,
                     "warning"
@@ -680,11 +735,16 @@
                 : "Unknown date";
 
             print(`[${item.id}] ${item.originalName}`);
+
             print(
                 `  Type: ${item.isDirectory ? "Folder" : "File"}`
             );
+
             print(`  Deleted: ${date}`);
-            print(`  Original location: /${item.originalParent || ""}`);
+
+            print(
+                `  Original location: /${item.originalParent || ""}`
+            );
         }
 
         print("--------------------------------");
@@ -771,14 +831,12 @@
             return true;
         }
 
-        state.pendingConfirmation = null;
-
         print(
-            "Konfirmasi tidak valid. Tindakan dibatalkan.",
+            "Konfirmasi tidak valid. Ketik 'y' atau 'n'.",
             "warning"
         );
 
-        return false;
+        return true;
     }
 
     function handleDirectoryResult(event) {
@@ -797,6 +855,7 @@
 
             print("Storage access is ready.");
             print("Gunakan 'ls' untuk melihat isi direktori.");
+
         } else {
             print(
                 result.message || "Pemilihan direktori gagal.",
@@ -818,6 +877,7 @@
 
         return {
             name: parts[0].toLowerCase(),
+
             args: parts.slice(1).map(arg => {
                 if (
                     arg.startsWith('"') &&
@@ -828,6 +888,7 @@
 
                 return arg;
             }),
+
             original: value
         };
     }
@@ -888,15 +949,28 @@
 
                 case "cd":
                     if (command.args.length === 0) {
-                        print("Usage: cd <directory>", "warning");
+                        print(
+                            "Usage: cd <directory>",
+                            "warning"
+                        );
+
                     } else if (
                         command.args.length === 1 &&
                         command.args[0] === "/"
                     ) {
                         resetWorkingDirectory();
+
                     } else {
                         changeWorkingDirectory(command.args);
                     }
+                    break;
+
+                case "mkdir":
+                    operateMkdir(command.args);
+                    break;
+
+                case "touch":
+                    operateTouch(command.args);
                     break;
 
                 case "copy":
@@ -939,6 +1013,7 @@
                         `Perintah tidak dikenal: ${command.name}`,
                         "error"
                     );
+
                     print("Ketik 'help' untuk melihat perintah.");
                     break;
             }
@@ -1040,12 +1115,14 @@
         try {
             updateWorkingDirectory();
             print("Saved storage access detected.", "success");
+
         } catch (error) {
             print(
                 "Storage access needs to be checked.",
                 "warning"
             );
         }
+
     } else {
         print("Storage access has not been configured.");
         print("Use 'askdir' to select a directory.");
