@@ -154,6 +154,20 @@
         return true;
     }
 
+    function requireReadableStorage() {
+        const info = refreshStorageStatus();
+
+        if (!info || !info.hasAccess) {
+            print(
+                "Akses direktori belum tersedia. Jalankan 'askdir' terlebih dahulu.",
+                "warning"
+            );
+            return false;
+        }
+
+        return true;
+    }
+
     function showHelp() {
         print("TFM COMMAND REFERENCE", "success");
         print("--------------------------------");
@@ -163,12 +177,10 @@
         print("version               Show application version");
         print("platform              Show Android platform version");
         print("toast <message>       Show Android notification");
-
         print("--------------------------------");
         print("STORAGE COMMANDS", "success");
         print("askdir                Select storage directory");
         print("storage               Show storage access status");
-
         print("--------------------------------");
         print("DIRECTORY COMMANDS", "success");
         print("pwd                   Show current directory");
@@ -177,9 +189,9 @@
         print("cd <path>             Change directory");
         print("cd ..                 Go to parent directory");
         print("cd /                  Go to TFM root directory");
-        print("mkdir <name>          Create a directory");
-        print("touch <name>          Create an empty file");
-
+        print("--------------------------------");
+        print("SEARCH COMMANDS", "success");
+        print('find <name>           Search files and folders recursively');
         print("--------------------------------");
         print("FILE OPERATIONS", "success");
         print("copy <source> <dest>  Copy file or folder");
@@ -189,19 +201,16 @@
         print("rename <path> <name>  Rename file or folder");
         print("rm <path>             Move item to TFM Trash");
         print("delete <path>         Alias for rm");
-
         print("--------------------------------");
         print("TRASH COMMANDS", "success");
         print("trash                 List deleted items");
         print("restore <id>          Restore an item");
         print("permanent-delete <id> Permanently delete an item");
         print("y / n                 Confirm or cancel deletion");
-
         print("--------------------------------");
         print("Path dengan spasi harus memakai tanda kutip.");
         print('Contoh: copy "file lama.txt" "Backup"');
-        print('Contoh: mkdir "Folder Baru"');
-        print('Contoh: touch "catatan baru.txt"');
+        print('Contoh: find "laporan bulanan"');
         print("--------------------------------");
     }
 
@@ -563,44 +572,6 @@
         );
     }
 
-    // DIRECTORY CREATION
-
-    function operateMkdir(args) {
-        if (args.length !== 1) {
-            print(
-                'Usage: mkdir "folder-name"',
-                "warning"
-            );
-            return;
-        }
-
-        const result = callFileOperation(
-            "makeDirectory",
-            args[0]
-        );
-
-        showOperationResult(result);
-    }
-
-    function operateTouch(args) {
-        if (args.length !== 1) {
-            print(
-                'Usage: touch "file-name"',
-                "warning"
-            );
-            return;
-        }
-
-        const result = callFileOperation(
-            "createEmptyFile",
-            args[0]
-        );
-
-        showOperationResult(result);
-    }
-
-    // FILE OPERATIONS
-
     function operateCopy(args) {
         if (args.length !== 2) {
             print(
@@ -695,7 +666,7 @@
 
             showOperationResult(result);
 
-            if (result?.trashId) {
+            if (result?.status === "PARTIAL" && result.trashId) {
                 print(
                     `Trash ID: ${result.trashId}`,
                     "warning"
@@ -742,9 +713,7 @@
 
             print(`  Deleted: ${date}`);
 
-            print(
-                `  Original location: /${item.originalParent || ""}`
-            );
+            print(`  Original location: /${item.originalParent || ""}`);
         }
 
         print("--------------------------------");
@@ -828,15 +797,101 @@
             state.pendingConfirmation = null;
 
             print("Penghapusan permanen dibatalkan.", "success");
+
             return true;
         }
 
+        state.pendingConfirmation = null;
+
         print(
-            "Konfirmasi tidak valid. Ketik 'y' atau 'n'.",
+            "Konfirmasi tidak valid. Tindakan dibatalkan.",
             "warning"
         );
 
-        return true;
+        return false;
+    }
+
+    /*
+     * Pencarian nama file dan folder.
+     * Pencarian dimulai dari direktori kerja saat ini.
+     */
+    function searchFiles(args) {
+        const query = args.join(" ").trim();
+
+        if (!query) {
+            print('Usage: find "nama file atau folder"', "warning");
+            return;
+        }
+
+        if (!requireReadableStorage()) {
+            return;
+        }
+
+        try {
+            const startPath = resolvePathFromCurrent(".");
+
+            print(`Searching for: ${query}`, "success");
+            print(`Starting directory: /${startPath}`);
+            print("Mohon tunggu, pencarian sedang berjalan...");
+
+            const result = parseResult(
+                callBridge(
+                    "searchFiles",
+                    query,
+                    startPath
+                )
+            );
+
+            if (!result.success) {
+                print(
+                    result.message || "Pencarian gagal.",
+                    "error"
+                );
+                return;
+            }
+
+            const entries = result.results || [];
+
+            print("--------------------------------");
+
+            if (entries.length === 0) {
+                print("Tidak ada hasil yang cocok.", "warning");
+            } else {
+                for (const item of entries) {
+                    const type = item.isDirectory
+                        ? "[DIR]"
+                        : "[FILE]";
+
+                    const size = item.isDirectory
+                        ? ""
+                        : `  ${formatSize(item.size)}`;
+
+                    print(`${type} ${item.name}${size}`);
+
+                    print(`  Path: /${item.path}`);
+                }
+            }
+
+            print("--------------------------------");
+            print(`Hasil ditemukan : ${result.totalResults}`);
+            print(`Item diperiksa  : ${result.scannedItems}`);
+            print(`Folder dilewati : ${result.skippedDirectories}`);
+
+            if (result.truncated) {
+                print(
+                    "Hasil dibatasi hingga 200 item. Persempit kata pencarian untuk hasil lebih lengkap.",
+                    "warning"
+                );
+            } else {
+                print("Pencarian selesai.", "success");
+            }
+
+        } catch (error) {
+            print(
+                `Pencarian gagal: ${error.message}`,
+                "error"
+            );
+        }
     }
 
     function handleDirectoryResult(event) {
@@ -949,10 +1004,7 @@
 
                 case "cd":
                     if (command.args.length === 0) {
-                        print(
-                            "Usage: cd <directory>",
-                            "warning"
-                        );
+                        print("Usage: cd <directory>", "warning");
 
                     } else if (
                         command.args.length === 1 &&
@@ -965,12 +1017,8 @@
                     }
                     break;
 
-                case "mkdir":
-                    operateMkdir(command.args);
-                    break;
-
-                case "touch":
-                    operateTouch(command.args);
+                case "find":
+                    searchFiles(command.args);
                     break;
 
                 case "copy":
