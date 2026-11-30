@@ -6,7 +6,8 @@
 
     <meta
         name="viewport"
-        content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no"
+        content="width=device-width, initial-scale=1.0,
+        maximum-scale=1.0, user-scalable=no"
     >
 
     <meta name="theme-color" content="#101318">
@@ -60,85 +61,115 @@
 
         </main>
 
-        <!-- TEXT EDITOR PANEL -->
-
         <section
             id="text-editor-panel"
-            class="text-editor-panel"
             hidden
-            aria-label="Text Editor"
+            style="
+                flex: 1;
+                min-height: 0;
+                display: flex;
+                flex-direction: column;
+                padding: 12px;
+                gap: 10px;
+                background: var(--background);
+            "
         >
 
-            <header class="editor-header">
+            <div
+                style="
+                    display: flex;
+                    align-items: center;
+                    justify-content: space-between;
+                    gap: 8px;
+                "
+            >
+                <strong id="editor-file-name">
+                    No file selected
+                </strong>
 
-                <div class="editor-file-info">
-                    <span class="editor-title">
-                        TEXT EDITOR
-                    </span>
-
-                    <span
-                        id="editor-file-name"
-                        class="editor-file-name"
-                    >
-                        No file selected
-                    </span>
-                </div>
-
-                <span
-                    id="editor-status"
-                    class="editor-status"
-                >
+                <span id="editor-status">
                     READY
                 </span>
-
-            </header>
-
-            <div class="editor-content">
-
-                <textarea
-                    id="editor-textarea"
-                    class="editor-textarea"
-                    placeholder="File content..."
-                    spellcheck="false"
-                    autocapitalize="off"
-                    autocomplete="off"
-                    autocorrect="off"
-                    wrap="off"
-                    aria-label="File content"
-                ></textarea>
-
             </div>
 
-            <footer class="editor-footer">
-
-                <span
-                    id="editor-file-size"
-                    class="editor-file-size"
-                >
+            <div
+                style="
+                    display: flex;
+                    justify-content: space-between;
+                    color: var(--muted);
+                    font-size: 10px;
+                "
+            >
+                <span id="editor-file-size">
                     0 bytes
                 </span>
 
-                <div class="editor-actions">
+                <span>Maximum 1 MB</span>
+            </div>
 
-                    <button
-                        type="button"
-                        id="editor-close-button"
-                        class="editor-button editor-close-button"
-                    >
-                        CLOSE
-                    </button>
+            <textarea
+                id="editor-textarea"
+                spellcheck="false"
+                autocomplete="off"
+                autocorrect="off"
+                autocapitalize="off"
+                style="
+                    flex: 1;
+                    width: 100%;
+                    min-height: 0;
+                    resize: none;
+                    padding: 12px;
+                    border: 1px solid var(--border);
+                    border-radius: 6px;
+                    outline: none;
+                    background: var(--surface);
+                    color: var(--text);
+                    font-family: var(--font-mono);
+                    font-size: 13px;
+                    line-height: 1.6;
+                "
+            ></textarea>
 
-                    <button
-                        type="button"
-                        id="editor-save-button"
-                        class="editor-button editor-save-button"
-                    >
-                        SAVE
-                    </button>
+            <div
+                style="
+                    display: flex;
+                    gap: 8px;
+                "
+            >
 
-                </div>
+                <button
+                    type="button"
+                    id="editor-save-button"
+                    disabled
+                    style="
+                        flex: 1;
+                        min-height: 42px;
+                        border: 1px solid var(--accent-dark);
+                        border-radius: 5px;
+                        background: var(--surface-light);
+                        color: var(--accent);
+                        font-weight: bold;
+                    "
+                >
+                    SAVE
+                </button>
 
-            </footer>
+                <button
+                    type="button"
+                    id="editor-close-button"
+                    style="
+                        flex: 1;
+                        min-height: 42px;
+                        border: 1px solid var(--border);
+                        border-radius: 5px;
+                        background: var(--surface-light);
+                        color: var(--text);
+                    "
+                >
+                    CLOSE
+                </button>
+
+            </div>
 
         </section>
 
@@ -165,13 +196,9 @@
 
             <div class="footer-info">
 
-                <span id="current-directory">
-                    /
-                </span>
+                <span id="current-directory">/</span>
 
-                <span id="footer-state">
-                    IDLE
-                </span>
+                <span id="footer-state">IDLE</span>
 
             </div>
 
@@ -179,16 +206,16 @@
 
     </div>
 
-    <!-- COMMAND EXTENSIONS -->
+    <!-- Command extensions -->
     <script src="js/command-extensions.js"></script>
 
-    <!-- TEXT EDITOR -->
+    <!-- Text editor -->
     <script src="js/text-editor.js"></script>
 
-    <!-- ARCHIVE COMMANDS -->
+    <!-- ZIP and extraction -->
     <script src="js/archive-commands.js"></script>
 
-    <!-- MAIN TERMINAL -->
+    <!-- Main command dispatcher -->
     <script src="js/app.js"></script>
 
 </body>
