@@ -26,7 +26,6 @@
         }
 
         line.textContent = String(message);
-
         output.appendChild(line);
         output.scrollTop = output.scrollHeight;
     }
@@ -211,7 +210,16 @@
             {
                 title: "FILE INSPECTION",
                 commands: [
+                    "find <query>          Search files and folders",
+                    "inspect <path>        Inspect file information",
                     "edit <path>           Open text editor"
+                ]
+            },
+            {
+                title: "ARCHIVE COMMANDS",
+                commands: [
+                    'zip <source> <archive.zip>       Create ZIP archive',
+                    'unzip <archive.zip> <folder>     Extract ZIP archive'
                 ]
             },
             {
@@ -244,6 +252,8 @@
         print('Use quotation marks for paths containing spaces.');
         print('Example: mkdir "Folder Baru"');
         print('Example: edit "catatan.txt"');
+        print('Example: zip "Folder Baru" "backup.zip"');
+        print('Example: unzip "backup.zip" "Hasil"');
         print("================================");
     }
 
