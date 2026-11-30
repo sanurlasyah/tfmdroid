@@ -22,6 +22,7 @@ class MainActivity : ComponentActivity() {
     private lateinit var directoryPicker: ActivityResultLauncher<Intent>
 
     private var directoryManager: DirectoryManager? = null
+    private var fileOperationsManager: FileOperationsManager? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -52,7 +53,7 @@ class MainActivity : ComponentActivity() {
             )
 
             if (success) {
-                initializeDirectoryManager()
+                initializeStorageManagers()
             }
 
             val response = storageManager.getAccessInfo().apply {
@@ -74,22 +75,36 @@ class MainActivity : ComponentActivity() {
             sendDirectoryResult(response)
         }
 
-        initializeDirectoryManager()
+        initializeStorageManagers()
         setupWebView()
         setupBackButton()
     }
 
-    private fun initializeDirectoryManager() {
-        directoryManager = try {
-            if (storageManager.hasAccess()) {
-                DirectoryManager(
-                    storageManager.createFileManager()
-                )
-            } else {
-                null
+    private fun initializeStorageManagers() {
+        try {
+            if (!storageManager.hasAccess()) {
+                directoryManager = null
+                fileOperationsManager = null
+                return
             }
+
+            val rootUri = storageManager.getRootUri()
+                ?: throw IllegalStateException(
+                    "URI direktori utama tidak tersedia"
+                )
+
+            val fileManager = storageManager.createFileManager()
+
+            directoryManager = DirectoryManager(fileManager)
+
+            fileOperationsManager = FileOperationsManager(
+                this,
+                rootUri
+            )
+
         } catch (_: Exception) {
-            null
+            directoryManager = null
+            fileOperationsManager = null
         }
     }
 
@@ -178,13 +193,20 @@ class MainActivity : ComponentActivity() {
             )
     }
 
+    private fun requireFileOperations(): FileOperationsManager {
+        return fileOperationsManager
+            ?: throw IllegalStateException(
+                "Akses direktori belum tersedia. Jalankan askdir terlebih dahulu."
+            )
+    }
+
     private fun createErrorResult(error: Exception): String {
         return JSONObject().apply {
             put("success", false)
             put("status", "FAILED")
             put(
                 "message",
-                error.message ?: "Operasi direktori gagal"
+                error.message ?: "Operasi gagal"
             )
         }.toString()
     }
@@ -230,6 +252,7 @@ class MainActivity : ComponentActivity() {
 
                 if (success) {
                     directoryManager = null
+                    fileOperationsManager = null
                 }
 
                 success
@@ -237,6 +260,8 @@ class MainActivity : ComponentActivity() {
                 false
             }
         }
+
+        // DIRECTORY OPERATIONS
 
         @JavascriptInterface
         fun getWorkingDirectory(): String {
@@ -280,6 +305,94 @@ class MainActivity : ComponentActivity() {
             return try {
                 requireDirectoryManager()
                     .reset()
+                    .toString()
+            } catch (error: Exception) {
+                createErrorResult(error)
+            }
+        }
+
+        // FILE OPERATIONS
+
+        @JavascriptInterface
+        fun copyFile(
+            sourcePath: String,
+            destinationPath: String
+        ): String {
+            return try {
+                requireFileOperations()
+                    .copy(sourcePath, destinationPath)
+                    .toString()
+            } catch (error: Exception) {
+                createErrorResult(error)
+            }
+        }
+
+        @JavascriptInterface
+        fun moveFile(
+            sourcePath: String,
+            destinationPath: String
+        ): String {
+            return try {
+                requireFileOperations()
+                    .move(sourcePath, destinationPath)
+                    .toString()
+            } catch (error: Exception) {
+                createErrorResult(error)
+            }
+        }
+
+        @JavascriptInterface
+        fun renameFile(
+            path: String,
+            newName: String
+        ): String {
+            return try {
+                requireFileOperations()
+                    .rename(path, newName)
+                    .toString()
+            } catch (error: Exception) {
+                createErrorResult(error)
+            }
+        }
+
+        @JavascriptInterface
+        fun deleteFile(path: String): String {
+            return try {
+                requireFileOperations()
+                    .deleteToTrash(path)
+                    .toString()
+            } catch (error: Exception) {
+                createErrorResult(error)
+            }
+        }
+
+        @JavascriptInterface
+        fun listTrash(): String {
+            return try {
+                requireFileOperations()
+                    .listTrash()
+                    .toString()
+            } catch (error: Exception) {
+                createErrorResult(error)
+            }
+        }
+
+        @JavascriptInterface
+        fun restoreTrash(trashId: String): String {
+            return try {
+                requireFileOperations()
+                    .restore(trashId)
+                    .toString()
+            } catch (error: Exception) {
+                createErrorResult(error)
+            }
+        }
+
+        @JavascriptInterface
+        fun permanentDeleteTrash(trashId: String): String {
+            return try {
+                requireFileOperations()
+                    .permanentDelete(trashId)
                     .toString()
             } catch (error: Exception) {
                 createErrorResult(error)
