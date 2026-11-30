@@ -190,7 +190,6 @@ body {
 
     min-height: 42px;
     padding: 0 10px;
-
     background: var(--background);
     border: 1px solid var(--border);
     border-radius: 6px;
@@ -258,6 +257,201 @@ body {
     font-weight: 700;
 }
 
+/* TEXT EDITOR PANEL */
+
+.text-editor-panel {
+    position: fixed;
+    inset: 52px 0 0;
+    z-index: 10;
+
+    display: flex;
+    flex-direction: column;
+
+    min-width: 0;
+    min-height: 0;
+
+    background: var(--background);
+    border-top: 1px solid var(--border);
+}
+
+.text-editor-panel[hidden] {
+    display: none;
+}
+
+/* EDITOR HEADER */
+
+.editor-header {
+    flex-shrink: 0;
+
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+
+    min-height: 58px;
+    padding: 10px 14px;
+
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+}
+
+.editor-file-info {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+
+    min-width: 0;
+}
+
+.editor-title {
+    color: var(--accent);
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 1.5px;
+}
+
+.editor-file-name {
+    max-width: 65vw;
+
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+
+    color: var(--text);
+    font-size: 11px;
+}
+
+.editor-status {
+    flex-shrink: 0;
+
+    color: var(--accent);
+    font-size: 9px;
+    font-weight: 700;
+    letter-spacing: 1px;
+}
+
+/* EDITOR CONTENT */
+
+.editor-content {
+    flex: 1;
+    min-height: 0;
+    overflow: hidden;
+
+    padding: 0;
+    background: var(--background);
+}
+
+.editor-textarea {
+    display: block;
+
+    width: 100%;
+    height: 100%;
+    min-height: 0;
+
+    resize: none;
+    outline: none;
+    border: none;
+    border-radius: 0;
+
+    padding: 16px 14px;
+
+    background: var(--background);
+    color: var(--text);
+
+    font-family: var(--font-mono);
+    font-size: 13px;
+    line-height: 1.65;
+
+    white-space: pre;
+    overflow: auto;
+    tab-size: 4;
+
+    caret-color: var(--accent);
+
+    -webkit-overflow-scrolling: touch;
+}
+
+.editor-textarea::placeholder {
+    color: var(--muted);
+    opacity: 0.7;
+}
+
+.editor-textarea:focus {
+    outline: none;
+}
+
+/* EDITOR FOOTER */
+
+.editor-footer {
+    flex-shrink: 0;
+
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+
+    min-height: 64px;
+    padding: 10px 13px;
+
+    background: var(--surface);
+    border-top: 1px solid var(--border);
+
+    padding-bottom: max(
+        10px,
+        env(safe-area-inset-bottom)
+    );
+}
+
+.editor-file-size {
+    min-width: 0;
+
+    color: var(--muted);
+    font-size: 10px;
+}
+
+.editor-actions {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+}
+
+.editor-button {
+    min-width: 76px;
+    min-height: 38px;
+
+    padding: 0 13px;
+
+    border: 1px solid var(--border);
+    border-radius: 5px;
+
+    font-family: var(--font-mono);
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: 0.7px;
+
+    cursor: pointer;
+}
+
+.editor-close-button {
+    background: var(--surface-light);
+    color: var(--text);
+}
+
+.editor-save-button {
+    background: var(--accent-dark);
+    border-color: var(--accent-dark);
+    color: #ffffff;
+}
+
+.editor-button:active {
+    opacity: 0.75;
+}
+
+.editor-button:disabled {
+    opacity: 0.45;
+    cursor: default;
+}
+
 /* SELECTION */
 
 ::selection {
@@ -282,11 +476,46 @@ body {
         padding-left: 24px;
         padding-right: 24px;
     }
+
+    .editor-header {
+        padding-left: 24px;
+        padding-right: 24px;
+    }
+
+    .editor-textarea {
+        padding: 20px 24px;
+    }
+
+    .editor-footer {
+        padding-left: 24px;
+        padding-right: 24px;
+    }
 }
 
 @media (max-height: 450px) {
     .topbar {
         min-height: 40px;
+    }
+
+    .text-editor-panel {
+        top: 40px;
+    }
+
+    .editor-header {
+        min-height: 44px;
+        padding-top: 5px;
+        padding-bottom: 5px;
+    }
+
+    .editor-footer {
+        min-height: 48px;
+        padding-top: 5px;
+        padding-bottom: 5px;
+    }
+
+    .editor-textarea {
+        padding-top: 9px;
+        padding-bottom: 9px;
     }
 
     .command-area {
