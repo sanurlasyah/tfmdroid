@@ -65,7 +65,9 @@
     }
 
     function setStatus(status) {
-        footerState.textContent = status;
+        if (footerState) {
+            footerState.textContent = status;
+        }
 
         if (systemStatus) {
             systemStatus.textContent =
@@ -78,7 +80,63 @@
         scrollToBottom();
     }
 
+    function showHelp() {
+        print("TFM COMMAND REFERENCE", "success");
+        print("--------------------------------");
+        print("help                  Show available commands");
+        print("clear                 Clear terminal output");
+        print("cls                   Alias for clear");
+        print("version               Show application version");
+        print("platform              Show Android platform version");
+        print("toast <message>       Show Android notification");
+        print("--------------------------------");
+        print("STORAGE COMMANDS", "success");
+        print("askdir                Select storage directory");
+        print("storage               Show storage access status");
+        print("--------------------------------");
+        print("DIRECTORY COMMANDS", "success");
+        print("pwd                   Show current directory");
+        print("ls                    List directory contents");
+        print("dir                   Alias for ls");
+        print("cd <path>             Change directory");
+        print("cd ..                 Go to parent directory");
+        print("cd /                  Go to TFM root directory");
+        print("--------------------------------");
+        print("SEARCH AND INSPECTOR", "success");
+        print('find <name>           Search files and folders');
+        print('inspect <path>        Inspect file or folder metadata');
+        print("--------------------------------");
+        print("FILE OPERATIONS", "success");
+        print("copy <source> <dest>  Copy file or folder");
+        print("cp <source> <dest>    Alias for copy");
+        print("move <source> <dest>  Move file or folder");
+        print("mv <source> <dest>    Alias for move");
+        print("rename <path> <name>  Rename file or folder");
+        print("mkdir <name>          Create directory");
+        print("touch <name>          Create empty file");
+        print("rm <path>             Move item to TFM Trash");
+        print("delete <path>         Alias for rm");
+        print("--------------------------------");
+        print("TRASH COMMANDS", "success");
+        print("trash                 List deleted items");
+        print("restore <id>          Restore an item");
+        print("permanent-delete <id> Permanently delete an item");
+        print("y / n                 Confirm or cancel deletion");
+        print("--------------------------------");
+        print("Path dengan spasi harus memakai tanda kutip.");
+        print('Contoh: find "foto liburan"');
+        print('Contoh: inspect "laporan.txt"');
+        print("--------------------------------");
+    }
+
+    function setDirectory(path) {
+        state.directory = path || "/";
+        updateDirectoryDisplay();
+    }
+
     function updateDirectoryDisplay() {
+        if (!currentDirectory) return;
+
         currentDirectory.textContent = state.storageReady
             ? state.directory
             : "NO STORAGE ACCESS";
@@ -122,7 +180,7 @@
 
             return info;
 
-        } catch (error) {
+        } catch (_error) {
             state.storageReady = false;
             state.storageWritable = false;
 
@@ -132,7 +190,21 @@
         }
     }
 
-    function requireStorageAccess() {
+    function requireReadableStorage() {
+        const info = refreshStorageStatus();
+
+        if (!info || !info.hasAccess) {
+            print(
+                "Akses direktori belum tersedia. Jalankan 'askdir' terlebih dahulu.",
+                "warning"
+            );
+            return false;
+        }
+
+        return true;
+    }
+
+    function requireWritableStorage() {
         const info = refreshStorageStatus();
 
         if (!info || !info.hasAccess) {
@@ -152,66 +224,6 @@
         }
 
         return true;
-    }
-
-    function requireReadableStorage() {
-        const info = refreshStorageStatus();
-
-        if (!info || !info.hasAccess) {
-            print(
-                "Akses direktori belum tersedia. Jalankan 'askdir' terlebih dahulu.",
-                "warning"
-            );
-            return false;
-        }
-
-        return true;
-    }
-
-    function showHelp() {
-        print("TFM COMMAND REFERENCE", "success");
-        print("--------------------------------");
-        print("help                  Show available commands");
-        print("clear                 Clear terminal output");
-        print("cls                   Alias for clear");
-        print("version               Show application version");
-        print("platform              Show Android platform version");
-        print("toast <message>       Show Android notification");
-        print("--------------------------------");
-        print("STORAGE COMMANDS", "success");
-        print("askdir                Select storage directory");
-        print("storage               Show storage access status");
-        print("--------------------------------");
-        print("DIRECTORY COMMANDS", "success");
-        print("pwd                   Show current directory");
-        print("ls                    List directory contents");
-        print("dir                   Alias for ls");
-        print("cd <path>             Change directory");
-        print("cd ..                 Go to parent directory");
-        print("cd /                  Go to TFM root directory");
-        print("--------------------------------");
-        print("SEARCH COMMANDS", "success");
-        print('find <name>           Search files and folders recursively');
-        print("--------------------------------");
-        print("FILE OPERATIONS", "success");
-        print("copy <source> <dest>  Copy file or folder");
-        print("cp <source> <dest>    Alias for copy");
-        print("move <source> <dest>  Move file or folder");
-        print("mv <source> <dest>    Alias for move");
-        print("rename <path> <name>  Rename file or folder");
-        print("rm <path>             Move item to TFM Trash");
-        print("delete <path>         Alias for rm");
-        print("--------------------------------");
-        print("TRASH COMMANDS", "success");
-        print("trash                 List deleted items");
-        print("restore <id>          Restore an item");
-        print("permanent-delete <id> Permanently delete an item");
-        print("y / n                 Confirm or cancel deletion");
-        print("--------------------------------");
-        print("Path dengan spasi harus memakai tanda kutip.");
-        print('Contoh: copy "file lama.txt" "Backup"');
-        print('Contoh: find "laporan bulanan"');
-        print("--------------------------------");
     }
 
     function showVersion() {
@@ -270,17 +282,12 @@
 
         print("STORAGE STATUS", "success");
         print("--------------------------------");
-
         print(
-            `Directory access : ${info.hasAccess ? "GRANTED" : "NOT GRANTED"}`,
-            info.hasAccess ? "success" : "warning"
+            `Directory access : ${info.hasAccess ? "GRANTED" : "NOT GRANTED"}`
         );
-
         print(
-            `Write permission : ${info.canWrite ? "GRANTED" : "NOT AVAILABLE"}`,
-            info.canWrite ? "success" : "warning"
+            `Write permission : ${info.canWrite ? "GRANTED" : "NOT AVAILABLE"}`
         );
-
         print(`System status    : ${info.status || "UNKNOWN"}`);
         print("--------------------------------");
 
@@ -300,20 +307,12 @@
             );
         }
 
-        state.directory = result.path || "/";
-        updateDirectoryDisplay();
-
+        setDirectory(result.path);
         return state.directory;
     }
 
     function showWorkingDirectory() {
-        if (!refreshStorageStatus()?.hasAccess) {
-            print(
-                "Direktori kerja belum tersedia. Jalankan 'askdir' terlebih dahulu.",
-                "warning"
-            );
-            return;
-        }
+        if (!requireReadableStorage()) return;
 
         try {
             print(updateWorkingDirectory(), "success");
@@ -330,9 +329,7 @@
             return "Unknown";
         }
 
-        if (size < 1024) {
-            return `${size} B`;
-        }
+        if (size < 1024) return `${size} B`;
 
         if (size < 1024 * 1024) {
             return `${(size / 1024).toFixed(1)} KB`;
@@ -346,10 +343,7 @@
     }
 
     function showDirectoryContents() {
-        if (!refreshStorageStatus()?.hasAccess) {
-            print("Jalankan 'askdir' terlebih dahulu.", "warning");
-            return;
-        }
+        if (!requireReadableStorage()) return;
 
         try {
             const result = parseResult(
@@ -364,34 +358,30 @@
                 return;
             }
 
-            state.directory = result.path || "/";
-            updateDirectoryDisplay();
+            setDirectory(result.path);
 
             print(`Directory: ${result.path}`, "success");
             print("--------------------------------");
 
-            const entries = result.entries || [];
-
-            const visibleEntries = entries.filter(
+            const entries = (result.entries || []).filter(
                 item => item.name !== ".TFM_Trash"
             );
 
-            if (visibleEntries.length === 0) {
+            if (entries.length === 0) {
                 print("Direktori kosong.", "warning");
                 return;
             }
 
-            const directories = visibleEntries
+            const directories = entries
                 .filter(item => item.isDirectory)
                 .sort((a, b) => a.name.localeCompare(b.name));
 
-            const files = visibleEntries
+            const files = entries
                 .filter(item => !item.isDirectory)
                 .sort((a, b) => a.name.localeCompare(b.name));
 
             for (const item of [...directories, ...files]) {
                 const prefix = item.isDirectory ? "[DIR]" : "[FILE]";
-
                 const suffix = item.isDirectory
                     ? ""
                     : `  ${formatSize(item.size)}`;
@@ -420,10 +410,7 @@
             return;
         }
 
-        if (!refreshStorageStatus()?.hasAccess) {
-            print("Jalankan 'askdir' terlebih dahulu.", "warning");
-            return;
-        }
+        if (!requireReadableStorage()) return;
 
         try {
             const result = parseResult(
@@ -438,23 +425,17 @@
                 return;
             }
 
-            state.directory = result.path || "/";
-            updateDirectoryDisplay();
-
-            print(
-                `Directory changed: ${state.directory}`,
-                "success"
-            );
+            setDirectory(result.path);
+            print(`Directory changed: ${state.directory}`, "success");
 
         } catch (error) {
-            print(
-                `Gagal berpindah direktori: ${error.message}`,
-                "error"
-            );
+            print(error.message, "error");
         }
     }
 
     function resetWorkingDirectory() {
+        if (!requireReadableStorage()) return;
+
         try {
             const result = parseResult(
                 callBridge("resetDirectory")
@@ -468,23 +449,14 @@
                 return;
             }
 
-            state.directory = result.path || "/";
-            updateDirectoryDisplay();
-
-            print(
-                "Kembali ke direktori utama TFM.",
-                "success"
-            );
+            setDirectory(result.path);
+            print("Kembali ke direktori utama TFM.", "success");
 
         } catch (error) {
             print(error.message, "error");
         }
     }
 
-    /*
-     * Mengubah path relatif menjadi path dari root TFM.
-     * Path tidak boleh keluar dari direktori utama.
-     */
     function resolvePathFromCurrent(path) {
         const value = String(path || "").trim();
 
@@ -493,7 +465,6 @@
         }
 
         const absolute = value.startsWith("/");
-
         const segments = absolute
             ? []
             : state.directory.split("/").filter(Boolean);
@@ -504,9 +475,7 @@
             .filter(Boolean);
 
         for (const segment of incoming) {
-            if (segment === ".") {
-                continue;
-            }
+            if (segment === ".") continue;
 
             if (segment === "..") {
                 if (segments.length === 0) {
@@ -530,9 +499,7 @@
     }
 
     function callFileOperation(method, ...args) {
-        if (!requireStorageAccess()) {
-            return null;
-        }
+        if (!requireWritableStorage()) return null;
 
         try {
             return parseResult(
@@ -549,27 +516,21 @@
     }
 
     function showOperationResult(result) {
-        if (!result) {
-            return;
-        }
+        if (!result) return;
 
         if (result.success) {
             print(result.message || "Operasi berhasil.", "success");
-            return;
-        }
-
-        if (result.status === "PARTIAL") {
+        } else if (result.status === "PARTIAL") {
             print(
                 `OPERASI SEBAGIAN: ${result.message}`,
                 "warning"
             );
-            return;
+        } else {
+            print(
+                result.message || "Operasi gagal.",
+                "error"
+            );
         }
-
-        print(
-            result.message || "Operasi gagal.",
-            "error"
-        );
     }
 
     function operateCopy(args) {
@@ -582,13 +543,10 @@
         }
 
         try {
-            const source = resolvePathFromCurrent(args[0]);
-            const destination = resolvePathFromCurrent(args[1]);
-
             const result = callFileOperation(
                 "copyFile",
-                source,
-                destination
+                resolvePathFromCurrent(args[0]),
+                resolvePathFromCurrent(args[1])
             );
 
             showOperationResult(result);
@@ -608,13 +566,10 @@
         }
 
         try {
-            const source = resolvePathFromCurrent(args[0]);
-            const destination = resolvePathFromCurrent(args[1]);
-
             const result = callFileOperation(
                 "moveFile",
-                source,
-                destination
+                resolvePathFromCurrent(args[0]),
+                resolvePathFromCurrent(args[1])
             );
 
             showOperationResult(result);
@@ -634,13 +589,10 @@
         }
 
         try {
-            const path = resolvePathFromCurrent(args[0]);
-            const newName = args[1];
-
             const result = callFileOperation(
                 "renameFile",
-                path,
-                newName
+                resolvePathFromCurrent(args[0]),
+                args[1]
             );
 
             showOperationResult(result);
@@ -657,20 +609,15 @@
         }
 
         try {
-            const path = resolvePathFromCurrent(args[0]);
-
             const result = callFileOperation(
                 "deleteFile",
-                path
+                resolvePathFromCurrent(args[0])
             );
 
             showOperationResult(result);
 
             if (result?.status === "PARTIAL" && result.trashId) {
-                print(
-                    `Trash ID: ${result.trashId}`,
-                    "warning"
-                );
+                print(`Trash ID: ${result.trashId}`, "warning");
             }
 
         } catch (error) {
@@ -681,9 +628,7 @@
     function showTrash() {
         const result = callFileOperation("listTrash");
 
-        if (!result) {
-            return;
-        }
+        if (!result) return;
 
         if (!result.success) {
             showOperationResult(result);
@@ -701,19 +646,15 @@
         }
 
         for (const item of entries) {
-            const date = item.deletedAt
-                ? new Date(item.deletedAt).toLocaleString()
-                : "Unknown date";
-
             print(`[${item.id}] ${item.originalName}`);
 
             print(
                 `  Type: ${item.isDirectory ? "Folder" : "File"}`
             );
 
-            print(`  Deleted: ${date}`);
-
-            print(`  Original location: /${item.originalParent || ""}`);
+            print(
+                `  Original location: /${item.originalParent || ""}`
+            );
         }
 
         print("--------------------------------");
@@ -726,26 +667,18 @@
             return;
         }
 
-        const result = callFileOperation(
-            "restoreTrash",
-            args[0]
+        showOperationResult(
+            callFileOperation("restoreTrash", args[0])
         );
-
-        showOperationResult(result);
     }
 
     function requestPermanentDelete(args) {
         if (args.length !== 1) {
-            print(
-                "Usage: permanent-delete <trash-id>",
-                "warning"
-            );
+            print("Usage: permanent-delete <trash-id>", "warning");
             return;
         }
 
-        if (!requireStorageAccess()) {
-            return;
-        }
+        if (!requireWritableStorage()) return;
 
         state.pendingConfirmation = {
             type: "PERMANENT_DELETE",
@@ -769,9 +702,7 @@
     }
 
     function handleConfirmation(raw) {
-        if (!state.pendingConfirmation) {
-            return false;
-        }
+        if (!state.pendingConfirmation) return false;
 
         const answer = raw.trim().toLowerCase();
         const pending = state.pendingConfirmation;
@@ -781,12 +712,12 @@
             state.pendingConfirmation = null;
 
             if (pending.type === "PERMANENT_DELETE") {
-                const result = callFileOperation(
-                    "permanentDeleteTrash",
-                    pending.trashId
+                showOperationResult(
+                    callFileOperation(
+                        "permanentDeleteTrash",
+                        pending.trashId
+                    )
                 );
-
-                showOperationResult(result);
             }
 
             return true;
@@ -795,9 +726,7 @@
         if (answer === "n" || answer === "no") {
             printCommand(raw);
             state.pendingConfirmation = null;
-
             print("Penghapusan permanen dibatalkan.", "success");
-
             return true;
         }
 
@@ -811,10 +740,6 @@
         return false;
     }
 
-    /*
-     * Pencarian nama file dan folder.
-     * Pencarian dimulai dari direktori kerja saat ini.
-     */
     function searchFiles(args) {
         const query = args.join(" ").trim();
 
@@ -823,23 +748,17 @@
             return;
         }
 
-        if (!requireReadableStorage()) {
-            return;
-        }
+        if (!requireReadableStorage()) return;
 
         try {
             const startPath = resolvePathFromCurrent(".");
 
             print(`Searching for: ${query}`, "success");
             print(`Starting directory: /${startPath}`);
-            print("Mohon tunggu, pencarian sedang berjalan...");
+            print("Pencarian sedang berjalan...");
 
             const result = parseResult(
-                callBridge(
-                    "searchFiles",
-                    query,
-                    startPath
-                )
+                callBridge("searchFiles", query, startPath)
             );
 
             if (!result.success) {
@@ -856,20 +775,16 @@
 
             if (entries.length === 0) {
                 print("Tidak ada hasil yang cocok.", "warning");
-            } else {
-                for (const item of entries) {
-                    const type = item.isDirectory
-                        ? "[DIR]"
-                        : "[FILE]";
+            }
 
-                    const size = item.isDirectory
-                        ? ""
-                        : `  ${formatSize(item.size)}`;
+            for (const item of entries) {
+                const type = item.isDirectory ? "[DIR]" : "[FILE]";
+                const size = item.isDirectory
+                    ? ""
+                    : `  ${formatSize(item.size)}`;
 
-                    print(`${type} ${item.name}${size}`);
-
-                    print(`  Path: /${item.path}`);
-                }
+                print(`${type} ${item.name}${size}`);
+                print(`  Path: /${item.path}`);
             }
 
             print("--------------------------------");
@@ -879,7 +794,7 @@
 
             if (result.truncated) {
                 print(
-                    "Hasil dibatasi hingga 200 item. Persempit kata pencarian untuk hasil lebih lengkap.",
+                    "Hasil dibatasi hingga 200 item. Persempit pencarian.",
                     "warning"
                 );
             } else {
@@ -887,8 +802,88 @@
             }
 
         } catch (error) {
+            print(`Pencarian gagal: ${error.message}`, "error");
+        }
+    }
+
+    function inspectFile(args) {
+        if (args.length !== 1) {
+            print('Usage: inspect "path"', "warning");
+            return;
+        }
+
+        if (!requireReadableStorage()) return;
+
+        try {
+            const path = resolvePathFromCurrent(args[0]);
+
+            const result = parseResult(
+                callBridge("inspectFile", path)
+            );
+
+            if (!result.success) {
+                print(
+                    result.message || "Pemeriksaan gagal.",
+                    "error"
+                );
+                return;
+            }
+
+            print("FILE INSPECTOR", "success");
+            print("--------------------------------");
+            print(`Name           : ${result.name}`);
+            print(`Path           : /${result.path}`);
             print(
-                `Pencarian gagal: ${error.message}`,
+                `Type           : ${
+                    result.isDirectory ? "Directory" : "File"
+                }`
+            );
+            print(`Size           : ${formatSize(result.size)}`);
+            print(`MIME type      : ${result.mimeType || "Unknown"}`);
+
+            const modified = Number(result.lastModified);
+
+            print(
+                `Last modified  : ${
+                    modified > 0
+                        ? new Date(modified).toLocaleString()
+                        : "Unknown"
+                }`
+            );
+
+            print(`Readable       : ${result.canRead ? "Yes" : "No"}`);
+            print(`Writable       : ${result.canWrite ? "Yes" : "No"}`);
+
+            print("--------------------------------");
+
+            if (result.previewAvailable) {
+                print("TEXT PREVIEW", "success");
+                print("--------------------------------");
+
+                const preview = String(result.preview || "");
+                const lines = preview.split(/\r?\n/);
+
+                for (const line of lines) {
+                    print(line);
+                }
+
+                if (result.previewTruncated) {
+                    print(
+                        "Pratinjau terpotong karena batas karakter.",
+                        "warning"
+                    );
+                }
+
+            } else if (result.previewMessage) {
+                print(result.previewMessage, "warning");
+            }
+
+            print("--------------------------------");
+            print("Inspector selesai.", "success");
+
+        } catch (error) {
+            print(
+                `Inspector gagal: ${error.message}`,
                 "error"
             );
         }
@@ -899,9 +894,7 @@
 
         if (result.success) {
             refreshStorageStatus();
-            state.directory = "/";
-
-            updateDirectoryDisplay();
+            setDirectory("/");
 
             print(
                 result.message || "Direktori berhasil dipilih.",
@@ -924,9 +917,7 @@
     function normalizeCommand(raw) {
         const value = raw.trim();
 
-        if (!value) {
-            return null;
-        }
+        if (!value) return null;
 
         const parts = value.match(/(?:[^\s"]+|"[^"]*")+/g) || [];
 
@@ -951,9 +942,7 @@
     function executeCommand(raw) {
         const command = normalizeCommand(raw);
 
-        if (!command) {
-            return;
-        }
+        if (!command) return;
 
         printCommand(command.original);
 
@@ -1005,13 +994,11 @@
                 case "cd":
                     if (command.args.length === 0) {
                         print("Usage: cd <directory>", "warning");
-
                     } else if (
                         command.args.length === 1 &&
                         command.args[0] === "/"
                     ) {
                         resetWorkingDirectory();
-
                     } else {
                         changeWorkingDirectory(command.args);
                     }
@@ -1019,6 +1006,10 @@
 
                 case "find":
                     searchFiles(command.args);
+                    break;
+
+                case "inspect":
+                    inspectFile(command.args);
                     break;
 
                 case "copy":
@@ -1061,7 +1052,6 @@
                         `Perintah tidak dikenal: ${command.name}`,
                         "error"
                     );
-
                     print("Ketik 'help' untuk melihat perintah.");
                     break;
             }
@@ -1086,15 +1076,11 @@
     function handleEnter() {
         const command = input.value;
 
-        if (!command.trim()) {
-            return;
-        }
+        if (!command.trim()) return;
 
         input.value = "";
 
-        if (handleConfirmation(command)) {
-            return;
-        }
+        if (handleConfirmation(command)) return;
 
         executeCommand(command);
     }
@@ -1103,9 +1089,7 @@
         if (event.key === "ArrowUp") {
             event.preventDefault();
 
-            if (state.history.length === 0) {
-                return;
-            }
+            if (state.history.length === 0) return;
 
             state.historyIndex = Math.max(
                 0,
@@ -1118,9 +1102,7 @@
         if (event.key === "ArrowDown") {
             event.preventDefault();
 
-            if (state.history.length === 0) {
-                return;
-            }
+            if (state.history.length === 0) return;
 
             state.historyIndex = Math.min(
                 state.history.length,
@@ -1163,14 +1145,9 @@
         try {
             updateWorkingDirectory();
             print("Saved storage access detected.", "success");
-
-        } catch (error) {
-            print(
-                "Storage access needs to be checked.",
-                "warning"
-            );
+        } catch (_error) {
+            print("Storage access needs to be checked.", "warning");
         }
-
     } else {
         print("Storage access has not been configured.");
         print("Use 'askdir' to select a directory.");
