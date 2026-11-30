@@ -14,7 +14,6 @@
 
     function print(message, type = "normal") {
         const line = document.createElement("div");
-
         line.className = "output-line";
 
         if (type === "success") {
@@ -32,10 +31,8 @@
 
     function printCommand(command) {
         const line = document.createElement("div");
-
         line.className = "command-history";
         line.textContent = `TFM $ ${command}`;
-
         output.appendChild(line);
         output.scrollTop = output.scrollHeight;
     }
@@ -129,9 +126,7 @@
             : current.slice();
 
         for (const segment of incoming) {
-            if (segment === ".") {
-                continue;
-            }
+            if (segment === ".") continue;
 
             if (segment === "..") {
                 if (segments.length === 0) {
@@ -196,6 +191,13 @@
                 ]
             },
             {
+                title: "SEARCH AND INSPECTOR",
+                commands: [
+                    "find <name>           Search files and folders",
+                    "inspect <path>        Inspect file metadata"
+                ]
+            },
+            {
                 title: "FILE OPERATIONS",
                 commands: [
                     "copy <src> <dest>     Copy file or folder",
@@ -208,18 +210,19 @@
                 ]
             },
             {
-                title: "FILE INSPECTION",
+                title: "TEXT EDITOR",
                 commands: [
-                    "find <query>          Search files and folders",
-                    "inspect <path>        Inspect file information",
-                    "edit <path>           Open text editor"
+                    'edit <path>           Open text file editor',
+                    "Ctrl + S              Save current text file",
+                    "SAVE                  Save editor content",
+                    "CLOSE                 Close text editor"
                 ]
             },
             {
                 title: "ARCHIVE COMMANDS",
                 commands: [
-                    'zip <source> <archive.zip>       Create ZIP archive',
-                    'unzip <archive.zip> <folder>     Extract ZIP archive'
+                    'zip <source> <file.zip>   Create ZIP archive',
+                    'unzip <file.zip> <dest>   Extract ZIP archive'
                 ]
             },
             {
@@ -252,8 +255,8 @@
         print('Use quotation marks for paths containing spaces.');
         print('Example: mkdir "Folder Baru"');
         print('Example: edit "catatan.txt"');
-        print('Example: zip "Folder Baru" "backup.zip"');
-        print('Example: unzip "backup.zip" "Hasil"');
+        print('Example: zip "Folder Foto" "foto.zip"');
+        print('Example: unzip "foto.zip" "Hasil Ekstrak"');
         print("================================");
     }
 
@@ -344,9 +347,7 @@
 
             const raw = input.value.trim();
 
-            if (!raw) {
-                return;
-            }
+            if (!raw) return;
 
             const command = parseCommand(raw)[0]?.toLowerCase();
 
